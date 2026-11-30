@@ -31,12 +31,12 @@ public abstract class Path {
 
   abstract void calculateTime();
 
-  public PathConstraints getBasePathConstraints() {
+  public PathConstraints getPathConstraints() {
     return baseConstraints;
   }
 
   public Path addPathConstraint(ZonePathConstraints constraint) {
-    zoneConstraints.add(constraint);  
+    zoneConstraints.add(constraint);
     return this;
   }
 
