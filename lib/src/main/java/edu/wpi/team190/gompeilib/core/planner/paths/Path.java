@@ -11,18 +11,18 @@ public abstract class Path {
 
   public static final int SAMPLE_RATE = 100;
 
-  private final PathConstraints baseConstraint;
+  private final PathConstraints baseConstraints;
   protected final Pose2d startPose;
   protected final Pose2d endPose;
   protected double time;
 
-  private ArrayList<ZonePathConstraints> zoneConstraintslist = new ArrayList<ZonePathConstraints>();
-  private ArrayList<Pair<Double, Command>> eventList = new ArrayList<Pair<Double, Command>>();
+  private ArrayList<ZonePathConstraints> zoneConstraints = new ArrayList<ZonePathConstraints>();
+  private ArrayList<Pair<Double, Command>> events = new ArrayList<Pair<Double, Command>>();
 
   public Path(Pose2d startPose, Pose2d endPose, PathConstraints constraints) {
     this.startPose = startPose;
     this.endPose = endPose;
-    this.baseConstraint = constraints;
+    this.baseConstraints = constraints;
   }
 
   abstract Pose2d sample(double time);
@@ -32,16 +32,16 @@ public abstract class Path {
   abstract void calculateTime();
 
   public PathConstraints getBasePathConstraints() {
-    return baseConstraint;
+    return baseConstraints;
   }
 
   public Path addPathConstraint(ZonePathConstraints constraint) {
-    zoneConstraintslist.add(constraint);
+    zoneConstraints.add(constraint);  
     return this;
   }
 
   public ArrayList<ZonePathConstraints> getZoneConstraints() {
-    return zoneConstraintslist;
+    return zoneConstraints;
   }
 
   public double getTime() {
@@ -49,7 +49,7 @@ public abstract class Path {
   }
 
   public ArrayList<Pair<Double, Command>> getEventMarkers() {
-    return eventList;
+    return events;
   }
 
   public Pose2d getStartPose() {
@@ -61,7 +61,7 @@ public abstract class Path {
   }
 
   public Path withCommand(double time, Command command) {
-    eventList.add(Pair.of(time, command));
+    events.add(Pair.of(time, command));
     return this;
   }
 
