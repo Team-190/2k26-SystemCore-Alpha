@@ -31,7 +31,7 @@ public class LinearPath extends Path {
   }
 
   @Override
-  void calculateTime() {
+  public void calculateTime() {
     // TODO Auto-generated method stub
     throw new UnsupportedOperationException("Unimplemented method 'calculateTime'");
   }

@@ -11,19 +11,19 @@ public class RotationalPath extends Path {
   }
 
   @Override
-  Pose2d sample(double time) {
+  public Pose2d sample(double time) {
     // TODO Auto-generated method stub
     throw new UnsupportedOperationException("Unimplemented method 'sample'");
   }
 
   @Override
-  Pose2d sample(Pose2d pose, ChassisVelocities vel) {
+  public Pose2d sample(Pose2d pose, ChassisVelocities vel) {
     // TODO Auto-generated method stub
     throw new UnsupportedOperationException("Unimplemented method 'sample'");
   }
 
   @Override
-  void calculateTime() {
+  public void calculateTime() {
     // TODO Auto-generated method stub
     throw new UnsupportedOperationException("Unimplemented method 'calculateTime'");
   }

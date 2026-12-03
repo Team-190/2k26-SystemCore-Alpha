@@ -25,11 +25,11 @@ public abstract class Path {
     this.baseConstraints = constraints;
   }
 
-  abstract Pose2d sample(double time);
+  public abstract Pose2d sample(double time);
 
-  abstract Pose2d sample(Pose2d pose, ChassisVelocities vel);
+  public abstract Pose2d sample(Pose2d pose, ChassisVelocities vel);
 
-  abstract void calculateTime();
+  public abstract void calculateTime();
 
   public PathConstraints getPathConstraints() {
     return baseConstraints;
