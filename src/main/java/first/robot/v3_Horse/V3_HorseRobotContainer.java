@@ -5,6 +5,9 @@ import static org.wpilib.units.Units.RadiansPerSecond;
 import com.pathplanner.lib.auto.NamedCommands;
 import edu.wpi.team190.gompeilib.core.io.components.inertial.GyroIO;
 import edu.wpi.team190.gompeilib.core.io.components.inertial.GyroIOPigeon2;
+import edu.wpi.team190.gompeilib.core.planner.Planner;
+import edu.wpi.team190.gompeilib.core.planner.paths.LinearPath;
+import edu.wpi.team190.gompeilib.core.planner.paths.PathConstraints;
 import edu.wpi.team190.gompeilib.core.robot.RobotContainer;
 import edu.wpi.team190.gompeilib.core.robot.RobotMode;
 import edu.wpi.team190.gompeilib.subsystems.drivebases.swervedrive.SwerveDrive;
@@ -54,6 +57,8 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.CommandNiDsXboxController;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.StringSubscriber;
 
@@ -64,6 +69,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
   private V3_HorseShooter shooter;
   private Vision vision;
   private final LoggedNetworkChooser<Command> autoChooser;
+  private final LinearPath path = new LinearPath(new Pose2d(), new Pose2d(new Translation2d(5,5), new Rotation2d()), new PathConstraints(2, 2, 1));
 
   private final StringSubscriber selectedAutoName =
       NetworkTableInstance.getDefault()
@@ -193,6 +199,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
           break;
         default:
       }
+      Planner planner = new Planner(drive., null)
     }
 
     // Fall back to no-op IOs (e.g. in replay) so every subsystem always exists
@@ -243,6 +250,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
     NamedCommands.registerCommand("INTAKE", V3_HorseCompositeCommands.intakeCollect(intake));
     NamedCommands.registerCommand("STOP_INTAKE", intake.setRollerState(RollerState.IDLE));
 
+    autoChooser.add("", );
     autoChooser.add(
         "Back up and shoot",
         V3_HorseAutoBackUpShoot.getAutoRoutine(drive, shooter, rollerFloor, intake));

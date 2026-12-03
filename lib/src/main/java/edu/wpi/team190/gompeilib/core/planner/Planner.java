@@ -13,7 +13,9 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.InstantCommand;
 import org.wpilib.command2.RunCommand;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.system.Timer;
 import org.wpilib.util.Pair;
@@ -41,9 +43,13 @@ public class Planner {
         Timer timer = new Timer();
         return new InstantCommand(()->{
             timer.restart();
-            Path path = paths.getFirst();
-            Pose2d currentPose = path.sample(timer.get()/path.getTime());
         }).andThen(new RunCommand(()->{
+            Path path = paths.getFirst();
+            Pose2d targetPose = path.sample(timer.get()/path.getTime());
+            Pose2d currentpose = robotPose.get();
+            Rotation2d theta = new Rotation2d(Math.atan2(targetPose.getY()-currentpose.getY(), targetPose.getX()-currentpose.getX()));
+            Translation2d speedVector = new Translation2d(path.getPathConstraints().getMaxVel(), theta);
+            driveCommand.accept(new ChassisVelocities(speedVector.getX(), speedVector.getY(), 0));
         }));
     }
 
