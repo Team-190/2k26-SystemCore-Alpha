@@ -27,8 +27,9 @@ public class Planner {
     private ArrayList<Path> paths = new ArrayList<>();
 
 
-    public Planner(Consumer<ChassisVelocities> driveCommand){
+    public Planner(Consumer<ChassisVelocities> driveCommand, Supplier<Pose2d> robotPose){
         this.driveCommand = driveCommand;
+        this.robotPose = robotPose;
     }
     //order matters :thumbsup:
     public Planner addPath(Path path){
