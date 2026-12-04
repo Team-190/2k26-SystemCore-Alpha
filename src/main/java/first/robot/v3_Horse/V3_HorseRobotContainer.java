@@ -5,6 +5,9 @@ import static org.wpilib.units.Units.RadiansPerSecond;
 import com.pathplanner.lib.auto.NamedCommands;
 import edu.wpi.team190.gompeilib.core.io.components.inertial.GyroIO;
 import edu.wpi.team190.gompeilib.core.io.components.inertial.GyroIOPigeon2;
+import edu.wpi.team190.gompeilib.core.planner.Planner;
+import edu.wpi.team190.gompeilib.core.planner.paths.LinearPath;
+import edu.wpi.team190.gompeilib.core.planner.paths.PathConstraints;
 import edu.wpi.team190.gompeilib.core.robot.RobotContainer;
 import edu.wpi.team190.gompeilib.core.robot.RobotMode;
 import edu.wpi.team190.gompeilib.subsystems.drivebases.swervedrive.SwerveDrive;
@@ -54,6 +57,8 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.button.CommandNiDsXboxController;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.StringSubscriber;
 
@@ -64,6 +69,11 @@ public class V3_HorseRobotContainer implements RobotContainer {
   private V3_HorseShooter shooter;
   private Vision vision;
   private final LoggedNetworkChooser<Command> autoChooser;
+  private final LinearPath path =
+      new LinearPath(
+          new Pose2d(),
+          new Pose2d(new Translation2d(5, 5), new Rotation2d(Math.PI / 2)),
+          new PathConstraints(0.5, 4));
 
   private final StringSubscriber selectedAutoName =
       NetworkTableInstance.getDefault()
@@ -239,10 +249,11 @@ public class V3_HorseRobotContainer implements RobotContainer {
   }
 
   private void configureAutos() {
-
+    Planner planner = new Planner(drive, drive::runVelocity, V3_HorseRobotState::getGlobalPose);
     NamedCommands.registerCommand("INTAKE", V3_HorseCompositeCommands.intakeCollect(intake));
     NamedCommands.registerCommand("STOP_INTAKE", intake.setRollerState(RollerState.IDLE));
 
+    autoChooser.addDefault("CoolPath", planner.addPath(path).build());
     autoChooser.add(
         "Back up and shoot",
         V3_HorseAutoBackUpShoot.getAutoRoutine(drive, shooter, rollerFloor, intake));
@@ -301,7 +312,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
 
     autoChooser.add("Shooter Flywheel Torque SysId", shooter.flywheelSysId());
 
-    autoChooser.addDefault("Do Nothing", Commands.none());
+    autoChooser.add("Do Nothing", Commands.none());
   }
 
   private void configureButtonBindings() {

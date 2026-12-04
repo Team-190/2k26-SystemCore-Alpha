@@ -30,7 +30,7 @@ public class ArcPath extends Path {
   }
 
   @Override
-  Pose2d sample(double t) {
+  public Pose2d sample(double t) {
     double endX = centerX * Math.cos(Math.toRadians(t * theta)) + (startPose.getX() - centerX);
     double endY = centerY * Math.sin(Math.toRadians(t * theta)) + (startPose.getY() - centerY);
     return new Pose2d(
@@ -39,7 +39,7 @@ public class ArcPath extends Path {
   }
 
   @Override
-  Pose2d sample(Pose2d pose, ChassisVelocities vel) {
+  public Pose2d sample(Pose2d pose, ChassisVelocities vel) {
     return new Pose2d(
         startPose
             .getTranslation()
@@ -51,7 +51,7 @@ public class ArcPath extends Path {
   }
 
   @Override
-  void calculateTime() {
+  public void calculateTime() {
     // TODO Auto-generated method stub
     throw new UnsupportedOperationException("Unimplemented method 'calculateTime'");
   }
