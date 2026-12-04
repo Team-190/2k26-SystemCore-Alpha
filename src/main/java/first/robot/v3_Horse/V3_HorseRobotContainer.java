@@ -69,7 +69,11 @@ public class V3_HorseRobotContainer implements RobotContainer {
   private V3_HorseShooter shooter;
   private Vision vision;
   private final LoggedNetworkChooser<Command> autoChooser;
-  private final LinearPath path = new LinearPath(new Pose2d(), new Pose2d(new Translation2d(5,5), new Rotation2d()), new PathConstraints(2, 2, 1));
+  private final LinearPath path =
+      new LinearPath(
+          new Pose2d(),
+          new Pose2d(new Translation2d(5, 5), new Rotation2d(Math.PI / 2)),
+          new PathConstraints(0.5, 4));
 
   private final StringSubscriber selectedAutoName =
       NetworkTableInstance.getDefault()
@@ -199,7 +203,6 @@ public class V3_HorseRobotContainer implements RobotContainer {
           break;
         default:
       }
-      Planner planner = new Planner(drive., null)
     }
 
     // Fall back to no-op IOs (e.g. in replay) so every subsystem always exists
@@ -246,11 +249,11 @@ public class V3_HorseRobotContainer implements RobotContainer {
   }
 
   private void configureAutos() {
-
+    Planner planner = new Planner(drive, drive::runVelocity, V3_HorseRobotState::getGlobalPose);
     NamedCommands.registerCommand("INTAKE", V3_HorseCompositeCommands.intakeCollect(intake));
     NamedCommands.registerCommand("STOP_INTAKE", intake.setRollerState(RollerState.IDLE));
 
-    autoChooser.add("", );
+    autoChooser.addDefault("CoolPath", planner.addPath(path).build());
     autoChooser.add(
         "Back up and shoot",
         V3_HorseAutoBackUpShoot.getAutoRoutine(drive, shooter, rollerFloor, intake));
@@ -309,7 +312,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
 
     autoChooser.add("Shooter Flywheel Torque SysId", shooter.flywheelSysId());
 
-    autoChooser.addDefault("Do Nothing", Commands.none());
+    autoChooser.add("Do Nothing", Commands.none());
   }
 
   private void configureButtonBindings() {

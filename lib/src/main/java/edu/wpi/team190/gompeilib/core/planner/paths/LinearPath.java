@@ -11,9 +11,12 @@ public class LinearPath extends Path {
 
   @Override
   public Pose2d sample(double t) {
-    return new Pose2d(
-        startPose.getTranslation().interpolate(endPose.getTranslation(), t),
-        startPose.getRotation().interpolate(endPose.getRotation(), t));
+    // add this safeguard into path interface
+    return t <= 1
+        ? new Pose2d(
+            startPose.getTranslation().interpolate(endPose.getTranslation(), t),
+            startPose.getRotation().interpolate(endPose.getRotation(), t))
+        : endPose;
   }
 
   @Override
@@ -32,7 +35,8 @@ public class LinearPath extends Path {
 
   @Override
   public void calculateTime() {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'calculateTime'");
+    time =
+        (startPose.getTranslation().getDistance(endPose.getTranslation()))
+            / baseConstraints.getMaxVel();
   }
 }

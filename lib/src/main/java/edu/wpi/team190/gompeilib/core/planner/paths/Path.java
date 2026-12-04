@@ -11,7 +11,7 @@ public abstract class Path {
 
   public static final int SAMPLE_RATE = 100;
 
-  private final PathConstraints baseConstraints;
+  protected final PathConstraints baseConstraints;
   protected final Pose2d startPose;
   protected final Pose2d endPose;
   protected double time;
@@ -23,6 +23,7 @@ public abstract class Path {
     this.startPose = startPose;
     this.endPose = endPose;
     this.baseConstraints = constraints;
+    calculateTime();
   }
 
   public abstract Pose2d sample(double time);

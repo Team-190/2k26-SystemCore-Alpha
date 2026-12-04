@@ -7,13 +7,9 @@ public class ZonePathConstraints extends PathConstraints {
   private final double timeFinal;
 
   public ZonePathConstraints(
-      double maxAcceleration,
-      double maxVelocity,
-      double maxThetaVelocity,
-      double timeInital,
-      double timeFinal) {
+      double maxAcceleration, double maxVelocity, double timeInital, double timeFinal) {
     this.timeInital = timeInital;
     this.timeFinal = timeFinal;
-    super(maxAcceleration, maxVelocity, maxThetaVelocity);
+    super(maxAcceleration, maxVelocity);
   }
 }
