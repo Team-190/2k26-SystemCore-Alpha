@@ -120,7 +120,7 @@ public class V3_HorseRobotState {
 
     aimAngle = Rotation2d.fromDegrees(0);
 
-    ledStates = new LEDStates(false, false, false, false, false);
+    ledStates = new LEDStates();
 
     shootAngleTree =
         new InterpolatingTreeMap<>(
