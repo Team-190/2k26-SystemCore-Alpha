@@ -485,6 +485,15 @@ public class V3_HorseRobotContainer implements RobotContainer {
 
   @Override
   public Command getAutonomousCommand() {
-    return autoChooser.get();
+    return V3_HorseAutoDoubleDip.getAutoRoutine(
+            drive,
+            shooter,
+            rollerFloor,
+            intake,
+            "DOUBLE_DIP_1",
+            "DOUBLE_DIP_2_OUTLIERS",
+            false,
+            4,
+            5);
   }
 }
