@@ -127,14 +127,14 @@ public class SwerveModuleTest extends GompeiLibTestBase {
     doAnswer(
             invocation -> {
               MotorTelemetry t = invocation.getArgument(0);
-              t.connected = true;
-              t.position = position;
-              t.velocity = RadiansPerSecond.of(velocityRadPerSec);
-              t.odometryTimestamps = new double[samples];
-              t.odometryPositions = new Angle[samples];
+              t.status.connected = true;
+              t.feedback.position = position;
+              t.feedback.velocity = RadiansPerSecond.of(velocityRadPerSec);
+              t.status.odometryTimestamps = new double[samples];
+              t.status.odometryPositions = new Angle[samples];
               for (int i = 0; i < samples; i++) {
-                t.odometryTimestamps[i] = i;
-                t.odometryPositions[i] = position;
+                t.status.odometryTimestamps[i] = i;
+                t.status.odometryPositions[i] = position;
               }
               return null;
             })

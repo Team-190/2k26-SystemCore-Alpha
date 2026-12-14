@@ -136,8 +136,8 @@ public final class MechanismTestSupport {
               new Setpoint<>(Radians.of(0), Radians.of(0.1)),
               () -> Radians.of(0.05),
               () -> Radians.of(0.05),
-              () -> CONVERSION.fromMotorPosition(core.getMotors().leader().position),
-              () -> CONVERSION.fromMotorPosition(core.getMotors().leader().position),
+              () -> CONVERSION.fromMotorPosition(core.getMotors().leader().feedback.position),
+              () -> CONVERSION.fromMotorPosition(core.getMotors().leader().feedback.position),
               true);
       homing =
           new CurrentHoming<>(

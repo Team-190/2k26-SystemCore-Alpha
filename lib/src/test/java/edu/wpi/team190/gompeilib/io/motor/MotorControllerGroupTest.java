@@ -14,6 +14,7 @@ import edu.wpi.team190.gompeilib.io.base.GainSlotControllableIO;
 import edu.wpi.team190.gompeilib.io.base.MotionProfileConfigurableIO;
 import edu.wpi.team190.gompeilib.io.base.PositionResettableIO;
 import edu.wpi.team190.gompeilib.io.base.RequestControllableIO;
+import edu.wpi.team190.gompeilib.io.base.SignalRates;
 import edu.wpi.team190.gompeilib.io.base.StickyFaultClearableIO;
 import edu.wpi.team190.gompeilib.io.motor.MotorControllerGroup.FollowMode;
 import edu.wpi.team190.gompeilib.io.motor.config.CurrentLimits;
@@ -409,8 +410,8 @@ public class MotorControllerGroupTest extends GompeiLibTestBase {
     doAnswer(
             invocation -> {
               MotorTelemetry telemetry = invocation.getArgument(0);
-              telemetry.connected = true;
-              telemetry.appliedVoltage = Volts.of(5.0);
+              telemetry.status.connected = true;
+              telemetry.output.appliedVoltage = Volts.of(5.0);
               return null;
             })
         .when(leaderMotor)
@@ -421,19 +422,22 @@ public class MotorControllerGroupTest extends GompeiLibTestBase {
           .when(() -> Logger.processInputs(anyString(), any()))
           .thenAnswer(
               invocation -> {
-                keys.add(invocation.getArgument(0));
+                // Each motor's root key; its signal groups log beneath it.
+                if (invocation.getArgument(1) instanceof MotorTelemetry.MotorStatus) {
+                  keys.add(invocation.getArgument(0));
+                }
                 return null;
               });
       group.periodic("Intake/Roller");
     }
 
     assertEquals(List.of("Intake/Roller/Leader", "Intake/Roller/Follower2"), keys);
-    assertEquals(Volts.of(5.0), group.leader().appliedVoltage);
+    assertEquals(Volts.of(5.0), group.leader().output.appliedVoltage);
     assertEquals(2, group.telemetry().size());
     assertSame(group.leader(), group.telemetry().get(0));
     assertFalse(group.isConnected());
 
-    group.telemetry().get(1).connected = true;
+    group.telemetry().get(1).status.connected = true;
     assertTrue(group.isConnected());
   }
 
@@ -459,7 +463,10 @@ public class MotorControllerGroupTest extends GompeiLibTestBase {
           .when(() -> Logger.processInputs(anyString(), any()))
           .thenAnswer(
               invocation -> {
-                keys.add(invocation.getArgument(0));
+                // Each motor's root key; its signal groups log beneath it.
+                if (invocation.getArgument(1) instanceof MotorTelemetry.MotorStatus) {
+                  keys.add(invocation.getArgument(0));
+                }
                 return null;
               });
       group.periodic("Intake/Roller");
@@ -472,5 +479,55 @@ public class MotorControllerGroupTest extends GompeiLibTestBase {
             "Intake/Roller/Follower2@CAN_S1",
             "Intake/Roller/Follower2@canivore"),
         keys);
+  }
+
+  @Test
+  public void testLogsOnlySignalGroupsThatAreOn() {
+    // DIFFERENTIAL is off by default; turn CURRENT off too.
+    SignalRates<MotorSignal, MotorSignalGroup> rates =
+        MotorSignal.DEFAULT_RATES.withGroup(MotorSignalGroup.CURRENT, SignalRates.OFF);
+    List<MotorSignalGroup> logged = MotorControllerGroup.loggedGroups(rates);
+
+    assertFalse(logged.contains(MotorSignalGroup.DIFFERENTIAL));
+    assertFalse(logged.contains(MotorSignalGroup.CURRENT));
+    assertTrue(logged.contains(MotorSignalGroup.FEEDBACK));
+    assertEquals(MotorSignalGroup.values().length - 2, logged.size());
+
+    // One signal on keeps its group logged.
+    assertTrue(
+        MotorControllerGroup.loggedGroups(
+                rates.withSignal(MotorSignal.SUPPLY_CURRENT, Hertz.of(10.0)))
+            .contains(MotorSignalGroup.CURRENT));
+  }
+
+  @Test
+  public void testLogsEachOnGroupUnderItsName() {
+    RecordingFactory factory = new RecordingFactory("Vendor", true);
+    MotorControllerGroup group = new MotorControllerGroup(leader().build(), factory);
+    MotorIO motor = factory.motors.values().iterator().next();
+    // New data for everything but CONTROL_STATE.
+    when(motor.hasNewData(any())).thenReturn(true);
+    when(motor.hasNewData(MotorSignalGroup.CONTROL_STATE)).thenReturn(false);
+    List<String> keys = new ArrayList<>();
+    try (MockedStatic<Logger> logger = mockStatic(Logger.class)) {
+      logger
+          .when(() -> Logger.processInputs(anyString(), any()))
+          .thenAnswer(
+              invocation -> {
+                keys.add(invocation.getArgument(0));
+                return null;
+              });
+      group.periodic("Intake/Roller");
+      int perCycle = keys.size();
+      group.periodic("Intake/Roller");
+      group.periodic("Shooter/Flywheel");
+      assertEquals(3 * perCycle, keys.size());
+    }
+
+    assertTrue(keys.contains("Intake/Roller/Leader"));
+    assertTrue(keys.contains("Intake/Roller/Leader/Feedback"));
+    assertFalse(keys.contains("Intake/Roller/Leader/ControlState"));
+    assertTrue(keys.contains("Shooter/Flywheel/Leader/ClosedLoop"));
+    assertFalse(keys.contains("Intake/Roller/Leader/Differential"));
   }
 }

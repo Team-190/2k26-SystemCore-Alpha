@@ -48,7 +48,7 @@ public class PositionControllableTest extends GompeiLibTestBase {
     mechanism.setPositionGoal(goal);
     assertSame(goal, mechanism.getPositionGoal());
 
-    motors.read(t -> t.position = Radians.of(0.5));
+    motors.read(t -> t.feedback.position = Radians.of(0.5));
     assertTrue(mechanism.atPositionGoal());
     assertFalse(mechanism.atPositionGoal(Radians.of(2)));
     Command wait = mechanism.waitUntilAtPositionGoal();

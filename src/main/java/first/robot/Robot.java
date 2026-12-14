@@ -4,8 +4,10 @@
 
 package first.robot;
 
+import com.ctre.phoenix6.SignalLogger;
 import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixUtil;
+import edu.wpi.team190.gompeilib.logging.LoopWatchdogs;
 import edu.wpi.team190.gompeilib.robot.subsystems.VirtualSubsystem;
 import first.robot.util.Elastic;
 import first.robot.util.HubActivePeriod;
@@ -26,13 +28,17 @@ public class Robot extends LoggedRobot {
 
   public Robot() {
     super(Constants.LOOP_PERIOD_SECONDS);
+    // Overrun prints run inside the late cycle and make the next overrun likelier; loop timing is
+    // already in the log (LoggedRobot/FullCycleMS and Tracer/*).
+    LoopWatchdogs.silence(this);
 
     // Set up data receivers & replay source
     switch (Constants.getMode()) {
       case REAL:
         // Running on a real robot, log to a USB stick ("/U/logs")
-        Logger.addDataReceiver(new WPILOGWriter());
+        Logger.addDataReceiver(new WPILOGWriter("/home/systemcore/logs"));
         Logger.addDataReceiver(new NT4Publisher());
+        SignalLogger.enableAutoLogging(false);
         break;
 
       case SIM:

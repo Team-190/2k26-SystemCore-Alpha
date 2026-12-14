@@ -134,7 +134,7 @@ public class GenericRollerTest extends GompeiLibTestBase {
               new Setpoint<>(Volts.of(6.0), Volts.of(0.5), Volts.of(-12.0), Volts.of(12.0)));
       doAnswer(
               invocation -> {
-                ((MotorTelemetry) invocation.getArgument(0)).appliedVoltage = Volts.of(5.8);
+                ((MotorTelemetry) invocation.getArgument(0)).output.appliedVoltage = Volts.of(5.8);
                 return null;
               })
           .when(motors.get(0))
@@ -161,7 +161,7 @@ public class GenericRollerTest extends GompeiLibTestBase {
         double amps = 10.0 * (i + 1);
         doAnswer(
                 invocation -> {
-                  ((MotorTelemetry) invocation.getArgument(0)).torqueCurrent = Amps.of(amps);
+                  ((MotorTelemetry) invocation.getArgument(0)).output.torqueCurrent = Amps.of(amps);
                   return null;
                 })
             .when(motors.get(i))

@@ -69,10 +69,10 @@ public class CameraIOLimelight implements CameraIO {
 
       inputs.mt1PoseEstimate = new PoseEstimate(mt1);
       inputs.mt2PoseEstimate = new PoseEstimate(mt2);
+      inputs.mt1RawFiducials = RawFiducial.of(mt1);
+      inputs.mt2RawFiducials = RawFiducial.of(mt2);
       inputs.rawFiducials =
-          inputs.mt1PoseEstimate.rawFiducials().length > 0
-              ? inputs.mt1PoseEstimate.rawFiducials()
-              : inputs.mt2PoseEstimate.rawFiducials();
+          inputs.mt1RawFiducials.length > 0 ? inputs.mt1RawFiducials : inputs.mt2RawFiducials;
     }
   }
 

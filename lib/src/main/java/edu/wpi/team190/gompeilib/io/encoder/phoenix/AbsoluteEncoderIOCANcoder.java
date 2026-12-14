@@ -87,6 +87,7 @@ public class AbsoluteEncoderIOCANcoder implements AbsoluteEncoderIO {
     telemetry.unfilteredVelocity = unfilteredVelocity.getValue();
     telemetry.magnetHealth = CANcoderConversions.toMagnetHealth(magnetHealth.getValue());
     telemetry.supplyVoltage = supplyVoltage.getValue();
+    faults.update();
     telemetry.faults = faults.faults();
     telemetry.stickyFaults = faults.stickyFaults();
   }

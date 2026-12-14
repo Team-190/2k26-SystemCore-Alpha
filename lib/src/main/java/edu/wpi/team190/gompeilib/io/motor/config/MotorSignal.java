@@ -8,189 +8,189 @@ import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
  * The status signals {@link MotorTelemetry} is filled from, each in one {@link MotorSignalGroup}.
  */
 public enum MotorSignal implements Signal<MotorSignalGroup> {
-  /** {@link MotorTelemetry#position}. */
+  /** {@link MotorTelemetry.MotorFeedback#position}. */
   POSITION(MotorSignalGroup.FEEDBACK),
 
-  /** {@link MotorTelemetry#velocity}. */
+  /** {@link MotorTelemetry.MotorFeedback#velocity}. */
   VELOCITY(MotorSignalGroup.FEEDBACK),
 
-  /** {@link MotorTelemetry#acceleration}. */
+  /** {@link MotorTelemetry.MotorFeedback#acceleration}. */
   ACCELERATION(MotorSignalGroup.FEEDBACK),
 
-  /** {@link MotorTelemetry#rotorPosition}. */
+  /** {@link MotorTelemetry.MotorFeedback#rotorPosition}. */
   ROTOR_POSITION(MotorSignalGroup.FEEDBACK),
 
-  /** {@link MotorTelemetry#rotorVelocity}. */
+  /** {@link MotorTelemetry.MotorFeedback#rotorVelocity}. */
   ROTOR_VELOCITY(MotorSignalGroup.FEEDBACK),
 
-  /** {@link MotorTelemetry#appliedVoltage}. */
+  /** {@link MotorTelemetry.MotorOutput#appliedVoltage}. */
   APPLIED_VOLTAGE(MotorSignalGroup.OUTPUT),
 
-  /** {@link MotorTelemetry#dutyCycle}. */
+  /** {@link MotorTelemetry.MotorOutput#dutyCycle}. */
   DUTY_CYCLE(MotorSignalGroup.OUTPUT),
 
-  /** {@link MotorTelemetry#torqueCurrent}. */
+  /** {@link MotorTelemetry.MotorOutput#torqueCurrent}. */
   TORQUE_CURRENT(MotorSignalGroup.OUTPUT),
 
-  /** {@link MotorTelemetry#supplyVoltage}. */
+  /** {@link MotorTelemetry.MotorOutput#supplyVoltage}. */
   SUPPLY_VOLTAGE(MotorSignalGroup.OUTPUT),
 
-  /** {@link MotorTelemetry#supplyCurrent}. */
+  /** {@link MotorTelemetry.MotorCurrent#supplyCurrent}. */
   SUPPLY_CURRENT(MotorSignalGroup.CURRENT),
 
-  /** {@link MotorTelemetry#outputCurrent}. */
+  /** {@link MotorTelemetry.MotorCurrent#outputCurrent}. */
   OUTPUT_CURRENT(MotorSignalGroup.CURRENT),
 
-  /** {@link MotorTelemetry#forwardLimitSwitchAsserted}. */
+  /** {@link MotorTelemetry.MotorLimits#forwardLimitSwitchAsserted}. */
   FORWARD_LIMIT_SWITCH_ASSERTED(MotorSignalGroup.LIMITS),
 
-  /** {@link MotorTelemetry#reverseLimitSwitchAsserted}. */
+  /** {@link MotorTelemetry.MotorLimits#reverseLimitSwitchAsserted}. */
   REVERSE_LIMIT_SWITCH_ASSERTED(MotorSignalGroup.LIMITS),
 
-  /** {@link MotorTelemetry#controlMode}. */
+  /** {@link MotorTelemetry.MotorControlState#controlMode}. */
   CONTROL_MODE(MotorSignalGroup.CONTROL_STATE),
 
-  /** {@link MotorTelemetry#gainSlot}. */
+  /** {@link MotorTelemetry.MotorControlState#gainSlot}. */
   GAIN_SLOT(MotorSignalGroup.CONTROL_STATE),
 
-  /** {@link MotorTelemetry#motorOutputStatus}. */
+  /** {@link MotorTelemetry.MotorControlState#motorOutputStatus}. */
   MOTOR_OUTPUT_STATUS(MotorSignalGroup.CONTROL_STATE),
 
-  /** {@link MotorTelemetry#bridgeOutput}. */
+  /** {@link MotorTelemetry.MotorControlState#bridgeOutput}. */
   BRIDGE_OUTPUT(MotorSignalGroup.CONTROL_STATE),
 
-  /** {@link MotorTelemetry#robotEnabled}. */
+  /** {@link MotorTelemetry.MotorControlState#robotEnabled}. */
   ROBOT_ENABLED(MotorSignalGroup.CONTROL_STATE),
 
-  /** {@link MotorTelemetry#deviceEnabled}. */
+  /** {@link MotorTelemetry.MotorControlState#deviceEnabled}. */
   DEVICE_ENABLED(MotorSignalGroup.CONTROL_STATE),
 
   /**
-   * {@link MotorTelemetry#closedLoopPositionReference} or {@link
-   * MotorTelemetry#closedLoopVelocityReference}.
+   * {@link MotorTelemetry.MotorClosedLoop#closedLoopPositionReference} or {@link
+   * MotorTelemetry.MotorClosedLoop#closedLoopVelocityReference}.
    */
   CLOSED_LOOP_REFERENCE(MotorSignalGroup.CLOSED_LOOP),
 
   /**
-   * {@link MotorTelemetry#closedLoopPositionReferenceSlope} or {@link
-   * MotorTelemetry#closedLoopVelocityReferenceSlope}.
+   * {@link MotorTelemetry.MotorClosedLoop#closedLoopPositionReferenceSlope} or {@link
+   * MotorTelemetry.MotorClosedLoop#closedLoopVelocityReferenceSlope}.
    */
   CLOSED_LOOP_REFERENCE_SLOPE(MotorSignalGroup.CLOSED_LOOP),
 
   /**
-   * {@link MotorTelemetry#closedLoopPositionError} or {@link
-   * MotorTelemetry#closedLoopVelocityError}.
+   * {@link MotorTelemetry.MotorClosedLoop#closedLoopPositionError} or {@link
+   * MotorTelemetry.MotorClosedLoop#closedLoopVelocityError}.
    */
   CLOSED_LOOP_ERROR(MotorSignalGroup.CLOSED_LOOP),
 
-  /** {@link MotorTelemetry#closedLoopProportionalOutput}. */
+  /** {@link MotorTelemetry.MotorClosedLoop#closedLoopProportionalOutput}. */
   CLOSED_LOOP_PROPORTIONAL_OUTPUT(MotorSignalGroup.CLOSED_LOOP),
 
-  /** {@link MotorTelemetry#closedLoopIntegratedOutput}. */
+  /** {@link MotorTelemetry.MotorClosedLoop#closedLoopIntegratedOutput}. */
   CLOSED_LOOP_INTEGRATED_OUTPUT(MotorSignalGroup.CLOSED_LOOP),
 
-  /** {@link MotorTelemetry#closedLoopDerivativeOutput}. */
+  /** {@link MotorTelemetry.MotorClosedLoop#closedLoopDerivativeOutput}. */
   CLOSED_LOOP_DERIVATIVE_OUTPUT(MotorSignalGroup.CLOSED_LOOP),
 
-  /** {@link MotorTelemetry#closedLoopFeedforward}. */
+  /** {@link MotorTelemetry.MotorClosedLoop#closedLoopFeedforward}. */
   CLOSED_LOOP_FEEDFORWARD(MotorSignalGroup.CLOSED_LOOP),
 
-  /** {@link MotorTelemetry#closedLoopOutput}. */
+  /** {@link MotorTelemetry.MotorClosedLoop#closedLoopOutput}. */
   CLOSED_LOOP_OUTPUT(MotorSignalGroup.CLOSED_LOOP),
 
-  /** {@link MotorTelemetry#profileAtTarget}. */
+  /** {@link MotorTelemetry.MotorClosedLoop#profileAtTarget}. */
   PROFILE_AT_TARGET(MotorSignalGroup.CLOSED_LOOP),
 
-  /** {@link MotorTelemetry#profileRunning}. */
+  /** {@link MotorTelemetry.MotorClosedLoop#profileRunning}. */
   PROFILE_RUNNING(MotorSignalGroup.CLOSED_LOOP),
 
-  /** {@link MotorTelemetry#deviceTemperature}. */
+  /** {@link MotorTelemetry.MotorThermal#deviceTemperature}. */
   DEVICE_TEMPERATURE(MotorSignalGroup.THERMAL),
 
-  /** {@link MotorTelemetry#processorTemperature}. */
+  /** {@link MotorTelemetry.MotorThermal#processorTemperature}. */
   PROCESSOR_TEMPERATURE(MotorSignalGroup.THERMAL),
 
-  /** {@link MotorTelemetry#ancillaryDeviceTemperature}. */
+  /** {@link MotorTelemetry.MotorThermal#ancillaryDeviceTemperature}. */
   ANCILLARY_DEVICE_TEMPERATURE(MotorSignalGroup.THERMAL),
 
-  /** {@link MotorTelemetry#firmwareVersion}. */
+  /** {@link MotorTelemetry.MotorIdentity#firmwareVersion}. */
   FIRMWARE_VERSION(MotorSignalGroup.IDENTITY),
 
-  /** {@link MotorTelemetry#isProLicensed}. */
+  /** {@link MotorTelemetry.MotorIdentity#isProLicensed}. */
   IS_PRO_LICENSED(MotorSignalGroup.IDENTITY),
 
-  /** {@link MotorTelemetry#connectedMotor}. */
+  /** {@link MotorTelemetry.MotorIdentity#connectedMotor}. */
   CONNECTED_MOTOR(MotorSignalGroup.IDENTITY),
 
-  /** {@link MotorTelemetry#rotorPolarity}. */
+  /** {@link MotorTelemetry.MotorIdentity#rotorPolarity}. */
   ROTOR_POLARITY(MotorSignalGroup.IDENTITY),
 
-  /** {@link MotorTelemetry#motorKT}. */
+  /** {@link MotorTelemetry.MotorIdentity#motorKT}. */
   MOTOR_KT(MotorSignalGroup.IDENTITY),
 
-  /** {@link MotorTelemetry#motorKV}. */
+  /** {@link MotorTelemetry.MotorIdentity#motorKV}. */
   MOTOR_KV(MotorSignalGroup.IDENTITY),
 
-  /** {@link MotorTelemetry#motorStallCurrent}. */
+  /** {@link MotorTelemetry.MotorIdentity#motorStallCurrent}. */
   MOTOR_STALL_CURRENT(MotorSignalGroup.IDENTITY),
 
-  /** {@link MotorTelemetry#faults}. */
+  /** {@link MotorTelemetry.MotorFaults#faults}. */
   FAULTS(MotorSignalGroup.FAULTS),
 
-  /** {@link MotorTelemetry#stickyFaults}. */
+  /** {@link MotorTelemetry.MotorFaults#stickyFaults}. */
   STICKY_FAULTS(MotorSignalGroup.FAULTS),
 
-  /** {@link MotorTelemetry#differentialControlMode}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialControlMode}. */
   DIFFERENTIAL_CONTROL_MODE(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialAveragePosition}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialAveragePosition}. */
   DIFFERENTIAL_AVERAGE_POSITION(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialAverageVelocity}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialAverageVelocity}. */
   DIFFERENTIAL_AVERAGE_VELOCITY(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialDifferencePosition}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialDifferencePosition}. */
   DIFFERENTIAL_DIFFERENCE_POSITION(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialDifferenceVelocity}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialDifferenceVelocity}. */
   DIFFERENTIAL_DIFFERENCE_VELOCITY(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialGainSlot}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialGainSlot}. */
   DIFFERENTIAL_GAIN_SLOT(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialOutput}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialOutput}. */
   DIFFERENTIAL_OUTPUT(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialClosedLoopProportionalOutput}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialClosedLoopProportionalOutput}. */
   DIFFERENTIAL_CLOSED_LOOP_PROPORTIONAL_OUTPUT(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialClosedLoopIntegratedOutput}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialClosedLoopIntegratedOutput}. */
   DIFFERENTIAL_CLOSED_LOOP_INTEGRATED_OUTPUT(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialClosedLoopDerivativeOutput}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialClosedLoopDerivativeOutput}. */
   DIFFERENTIAL_CLOSED_LOOP_DERIVATIVE_OUTPUT(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialClosedLoopFeedforward}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialClosedLoopFeedforward}. */
   DIFFERENTIAL_CLOSED_LOOP_FEEDFORWARD(MotorSignalGroup.DIFFERENTIAL),
 
-  /** {@link MotorTelemetry#differentialClosedLoopOutput}. */
+  /** {@link MotorTelemetry.MotorDifferential#differentialClosedLoopOutput}. */
   DIFFERENTIAL_CLOSED_LOOP_OUTPUT(MotorSignalGroup.DIFFERENTIAL),
 
   /**
-   * {@link MotorTelemetry#differentialClosedLoopPositionReference} or {@link
-   * MotorTelemetry#differentialClosedLoopVelocityReference}.
+   * {@link MotorTelemetry.MotorDifferential#differentialClosedLoopPositionReference} or {@link
+   * MotorTelemetry.MotorDifferential#differentialClosedLoopVelocityReference}.
    */
   DIFFERENTIAL_CLOSED_LOOP_REFERENCE(MotorSignalGroup.DIFFERENTIAL),
 
   /**
-   * {@link MotorTelemetry#differentialClosedLoopPositionReferenceSlope} or {@link
-   * MotorTelemetry#differentialClosedLoopVelocityReferenceSlope}.
+   * {@link MotorTelemetry.MotorDifferential#differentialClosedLoopPositionReferenceSlope} or {@link
+   * MotorTelemetry.MotorDifferential#differentialClosedLoopVelocityReferenceSlope}.
    */
   DIFFERENTIAL_CLOSED_LOOP_REFERENCE_SLOPE(MotorSignalGroup.DIFFERENTIAL),
 
   /**
-   * {@link MotorTelemetry#differentialClosedLoopPositionError} or {@link
-   * MotorTelemetry#differentialClosedLoopVelocityError}.
+   * {@link MotorTelemetry.MotorDifferential#differentialClosedLoopPositionError} or {@link
+   * MotorTelemetry.MotorDifferential#differentialClosedLoopVelocityError}.
    */
   DIFFERENTIAL_CLOSED_LOOP_ERROR(MotorSignalGroup.DIFFERENTIAL);
 

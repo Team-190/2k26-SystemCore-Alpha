@@ -45,7 +45,7 @@ public class DutyCycleControllableTest extends GompeiLibTestBase {
     mechanism.setDutyCycleGoal(goal);
     assertSame(goal, mechanism.getDutyCycleGoal());
 
-    motors.read(t -> t.dutyCycle = 0.2);
+    motors.read(t -> t.output.dutyCycle = 0.2);
     assertTrue(mechanism.atDutyCycleGoal());
     assertFalse(mechanism.atDutyCycleGoal(0.6));
   }

@@ -181,7 +181,7 @@ public class ArmTest extends GompeiLibTestBase {
             "Arm",
             constants,
             new Setpoint<>(Degrees.of(30), Degrees.of(1), Degrees.of(-90), Degrees.of(90)));
-    reading = t -> t.position = Degrees.of(29.0);
+    reading = t -> t.feedback.position = Degrees.of(29.0);
     arm.periodic();
 
     assertEquals(29.0, arm.getPosition().in(Degrees), 1e-9);
@@ -198,7 +198,7 @@ public class ArmTest extends GompeiLibTestBase {
             "Arm",
             constants,
             new Setpoint<>(Degrees.of(0), Degrees.of(1), Degrees.of(-720), Degrees.of(720)));
-    reading = t -> t.position = Degrees.of(190.0);
+    reading = t -> t.feedback.position = Degrees.of(190.0);
     arm.periodic();
     assertEquals(190.0, arm.getPosition().in(Degrees), 1e-9);
 
@@ -277,7 +277,7 @@ public class ArmTest extends GompeiLibTestBase {
     assertSame(constants.armParameters.maxAngle(), constraint.upperLimit());
     assertSame(constants.constraints.characterizationMargin(), constraint.margin());
 
-    reading = t -> t.position = Rotations.of(0.25);
+    reading = t -> t.feedback.position = Rotations.of(0.25);
     arm.periodic();
     assertEquals(Math.PI / 2, constraint.position().get().baseUnitMagnitude(), 1e-9);
     assertTrue(constraint.atLimit(true));

@@ -111,7 +111,7 @@ public class HomingExtensionTest extends GompeiLibTestBase {
     verify(motor)
         .setControl(new OpenLoopRequest.VoltageOutput(Volts.of(-1.0), true, CurrentHoming.OPTIONS));
 
-    reading = t -> t.torqueCurrent = Amps.of(-20.0);
+    reading = t -> t.output.torqueCurrent = Amps.of(-20.0);
     extension.periodic();
     for (int i = 0; i < 5 && !home.isFinished(); i++) {
       home.execute();

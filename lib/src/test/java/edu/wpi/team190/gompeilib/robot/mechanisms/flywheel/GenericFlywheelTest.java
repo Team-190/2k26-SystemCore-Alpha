@@ -253,10 +253,10 @@ public class GenericFlywheelTest extends GompeiLibTestBase {
                   RadiansPerSecond.of(500.0)));
       reading =
           t -> {
-            t.velocity = RadiansPerSecond.of(95.0);
-            t.position = Radians.of(12.0);
-            t.appliedVoltage = Volts.of(0.3);
-            t.torqueCurrent = Amps.of(0.2);
+            t.feedback.velocity = RadiansPerSecond.of(95.0);
+            t.feedback.position = Radians.of(12.0);
+            t.output.appliedVoltage = Volts.of(0.3);
+            t.output.torqueCurrent = Amps.of(0.2);
           };
       flywheel.periodic();
 

@@ -94,6 +94,8 @@ public class CameraIOLimelightTest {
     assertFalse(inputs.mt1PoseEstimate.isMegaTag2());
     assertEquals(1, inputs.rawFiducials.length);
     assertEquals(5, inputs.rawFiducials[0].id());
+    assertEquals(1, inputs.mt1RawFiducials.length);
+    assertEquals(0, inputs.mt2RawFiducials.length);
 
     // Test fallback to MT2 fiducials when MT1 has no fiducials
     mockMt1.rawFiducials = new FiducialTarget[0];
@@ -266,7 +268,6 @@ public class CameraIOLimelightTest {
   public void testDataRecords() {
     CameraIO.PoseEstimate defaultPose = new CameraIO.PoseEstimate();
     assertEquals(0.0, defaultPose.timestampSeconds());
-    assertEquals(0, defaultPose.rawFiducials().length);
 
     CameraIO.PoseEstimate nullWrapper =
         new CameraIO.PoseEstimate((com.limelightvision.PoseEstimate) null);

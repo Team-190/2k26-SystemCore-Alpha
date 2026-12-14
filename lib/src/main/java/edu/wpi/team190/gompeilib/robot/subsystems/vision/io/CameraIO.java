@@ -27,6 +27,17 @@ public interface CameraIO {
   public static class LimelightIOInputs {
     public PoseEstimate mt1PoseEstimate = new PoseEstimate();
     public PoseEstimate mt2PoseEstimate = new PoseEstimate();
+
+    /**
+     * The tags behind {@link #mt1PoseEstimate}. Logged here, since a record can't hold an array.
+     */
+    public RawFiducial[] mt1RawFiducials = {};
+
+    /**
+     * The tags behind {@link #mt2PoseEstimate}. Logged here, since a record can't hold an array.
+     */
+    public RawFiducial[] mt2RawFiducials = {};
+
     public RawFiducial[] rawFiducials = {};
   }
 
@@ -94,10 +105,9 @@ public interface CameraIO {
       double tagSpan,
       double avgTagDist,
       double avgTagArea,
-      RawFiducial[] rawFiducials,
       boolean isMegaTag2) {
     public PoseEstimate() {
-      this(Pose2d.ZERO, 0, 0, 0, 0, 0, 0, new RawFiducial[] {}, false);
+      this(Pose2d.ZERO, 0, 0, 0, 0, 0, 0, false);
     }
 
     public PoseEstimate(com.limelightvision.PoseEstimate poseEstimate) {
@@ -109,11 +119,6 @@ public interface CameraIO {
           poseEstimate != null ? poseEstimate.tagSpanMeters : 0.0,
           poseEstimate != null ? poseEstimate.avgTagDistanceMeters : 0.0,
           poseEstimate != null ? poseEstimate.avgTagAreaPercent : 0.0,
-          poseEstimate == null || poseEstimate.rawFiducials == null
-              ? new RawFiducial[] {}
-              : Arrays.stream(poseEstimate.rawFiducials)
-                  .map(RawFiducial::new)
-                  .toArray(RawFiducial[]::new),
           poseEstimate != null && poseEstimate.isMT2());
     }
   }
@@ -128,6 +133,20 @@ public interface CameraIO {
       double ambiguity) {
     public RawFiducial() {
       this(0, 0, 0, 0, 0, 0, 0);
+    }
+
+    /**
+     * Converts the tags behind a Limelight pose estimate.
+     *
+     * @param poseEstimate the estimate, or null
+     * @return its tags, or none
+     */
+    public static RawFiducial[] of(com.limelightvision.PoseEstimate poseEstimate) {
+      return poseEstimate == null || poseEstimate.rawFiducials == null
+          ? new RawFiducial[] {}
+          : Arrays.stream(poseEstimate.rawFiducials)
+              .map(RawFiducial::new)
+              .toArray(RawFiducial[]::new);
     }
 
     public RawFiducial(FiducialTarget target) {

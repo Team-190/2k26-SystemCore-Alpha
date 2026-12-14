@@ -90,7 +90,7 @@ public class GyroIOPigeon2Test extends GompeiLibTestBase {
 
           assertArrayEquals(new double[] {1.0, 2.0}, telemetry.odometryTimestamps);
           assertEquals(2, telemetry.odometryYawPositions.length);
-          assertEquals(20.0, telemetry.odometryYawPositions[1].in(Degrees), 1e-9);
+          assertEquals(20.0, telemetry.odometryYawPositions[1].getDegrees(), 1e-9);
           assertTrue(timestamps.isEmpty());
           assertTrue(yaws.isEmpty());
           assertEquals(1, headingTimestamps.size());

@@ -2,6 +2,7 @@ package edu.wpi.team190.gompeilib.io.phoenix;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import static org.wpilib.units.Units.Hertz;
 
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
@@ -55,5 +56,21 @@ public class PhoenixUtilTest {
     } catch (Throwable t) {
       // In case native code is hit and fails
     }
+  }
+
+  @Test
+  public void testRefreshDivisorRefreshesTwicePerPublishPeriod() {
+    // 200 Hz loop
+    assertEquals(1, PhoenixUtil.refreshDivisor(Hertz.of(200.0), Hertz.of(100.0)));
+    assertEquals(2, PhoenixUtil.refreshDivisor(Hertz.of(200.0), Hertz.of(50.0)));
+    assertEquals(5, PhoenixUtil.refreshDivisor(Hertz.of(200.0), Hertz.of(20.0)));
+    assertEquals(25, PhoenixUtil.refreshDivisor(Hertz.of(200.0), Hertz.of(4.0)));
+    // 100 Hz loop
+    assertEquals(1, PhoenixUtil.refreshDivisor(Hertz.of(100.0), Hertz.of(100.0)));
+    assertEquals(1, PhoenixUtil.refreshDivisor(Hertz.of(100.0), Hertz.of(50.0)));
+    assertEquals(12, PhoenixUtil.refreshDivisor(Hertz.of(100.0), Hertz.of(4.0)));
+    // Signals faster than the loop, or registered without a rate, refresh every cycle.
+    assertEquals(1, PhoenixUtil.refreshDivisor(Hertz.of(200.0), Hertz.of(1000.0)));
+    assertEquals(1, PhoenixUtil.refreshDivisor(Hertz.of(200.0), PhoenixUtil.EVERY_CYCLE));
   }
 }

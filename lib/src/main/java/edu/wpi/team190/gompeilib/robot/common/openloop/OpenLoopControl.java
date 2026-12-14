@@ -79,7 +79,7 @@ public final class OpenLoopControl<U extends Unit> implements MechanismCore.Cont
         "Voltage",
         goal,
         tolerance,
-        t -> t.appliedVoltage,
+        t -> t.output.appliedVoltage,
         (voltage, options) ->
             new OpenLoopRequest.VoltageOutput(Volts.of(voltage.in(Volts)), foc, options));
   }
@@ -125,7 +125,7 @@ public final class OpenLoopControl<U extends Unit> implements MechanismCore.Cont
         "Current",
         goal,
         tolerance,
-        t -> t.torqueCurrent,
+        t -> t.output.torqueCurrent,
         (current, options) ->
             new OpenLoopRequest.CurrentOutput(
                 Amps.of(current.in(Amps)), 1.0, Amps.of(0.0), options));
@@ -159,7 +159,7 @@ public final class OpenLoopControl<U extends Unit> implements MechanismCore.Cont
         "DutyCycle",
         goal,
         tolerance,
-        t -> Value.of(t.dutyCycle),
+        t -> Value.of(t.output.dutyCycle),
         (dutyCycle, options) ->
             new OpenLoopRequest.DutyCycleOutput(dutyCycle.in(Value), foc, options));
   }

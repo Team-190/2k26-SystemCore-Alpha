@@ -153,9 +153,10 @@ public class ExtensionTest extends GompeiLibTestBase {
   private void readAt(double meters, double metersPerSecond) {
     reading =
         t -> {
-          t.position = Radians.of(meters / DRUM_RADIUS);
-          t.velocity = RadiansPerSecond.of(metersPerSecond / DRUM_RADIUS);
-          t.closedLoopPositionReferenceSlope = RadiansPerSecond.of(metersPerSecond / DRUM_RADIUS);
+          t.feedback.position = Radians.of(meters / DRUM_RADIUS);
+          t.feedback.velocity = RadiansPerSecond.of(metersPerSecond / DRUM_RADIUS);
+          t.closedLoop.closedLoopPositionReferenceSlope =
+              RadiansPerSecond.of(metersPerSecond / DRUM_RADIUS);
         };
   }
 
@@ -238,7 +239,7 @@ public class ExtensionTest extends GompeiLibTestBase {
             constants,
             new Setpoint<>(Meters.of(0), Meters.of(0.05)),
             new Setpoint<>(Volts.of(6.0), Volts.of(0.5)));
-    reading = t -> t.appliedVoltage = Volts.of(0.0);
+    reading = t -> t.output.appliedVoltage = Volts.of(0.0);
     extension.periodic();
 
     // The goal used to be compared against itself, so this was always true

@@ -145,6 +145,7 @@ public final class CurrentHoming<P extends Unit> implements MechanismCore.Contro
   public boolean atHardStop() {
     return core.getMotors()
         .leader()
+        .output
         .torqueCurrent
         .isNear(config.currentThreshold(), config.currentEpsilon());
   }

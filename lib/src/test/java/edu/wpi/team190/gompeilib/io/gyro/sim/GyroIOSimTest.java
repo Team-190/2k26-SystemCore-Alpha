@@ -29,7 +29,8 @@ public class GyroIOSimTest extends GompeiLibTestBase {
     assertEquals(Math.cos(0.5), telemetry.quaternionW, 1e-9);
     assertEquals(Math.sin(0.5), telemetry.quaternionZ, 1e-9);
     assertEquals(1, telemetry.odometryTimestamps.length);
-    assertEquals(telemetry.yawPosition, telemetry.odometryYawPositions[0]);
+    assertEquals(
+        telemetry.yawPosition.in(Radians), telemetry.odometryYawPositions[0].getRadians(), 1e-9);
   }
 
   @Test

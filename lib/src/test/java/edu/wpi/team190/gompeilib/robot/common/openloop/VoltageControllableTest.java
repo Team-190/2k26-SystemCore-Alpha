@@ -42,7 +42,7 @@ public class VoltageControllableTest extends GompeiLibTestBase {
     mechanism.setVoltageGoal(goal);
     assertSame(goal, mechanism.getVoltageGoal());
 
-    motors.read(t -> t.appliedVoltage = Volts.of(2));
+    motors.read(t -> t.output.appliedVoltage = Volts.of(2));
     assertTrue(mechanism.atVoltageGoal());
     assertFalse(mechanism.atVoltageGoal(Volts.of(6)));
   }

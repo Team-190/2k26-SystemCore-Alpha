@@ -4,7 +4,9 @@ import static org.wpilib.units.Units.Hertz;
 
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import org.wpilib.units.measure.Frequency;
 
 /**
@@ -105,6 +107,32 @@ public record SignalRates<S extends Enum<S> & Signal<G>, G extends Enum<G> & Sig
   public Frequency rateFor(S signal) {
     Frequency override = signalOverrides.get(signal);
     return override != null ? override : groupRates.get(signal.group());
+  }
+
+  /**
+   * Returns whether a signal is published at all. A signal that is off is never refreshed, read, or
+   * logged.
+   *
+   * @param signal the signal
+   * @return whether its rate is above zero
+   */
+  public boolean isOn(S signal) {
+    return rateFor(signal).gt(OFF);
+  }
+
+  /**
+   * Returns every signal that is off, in declaration order.
+   *
+   * @return the skipped signals
+   */
+  public Set<S> skippedSignals() {
+    Set<S> skipped = EnumSet.noneOf(signals);
+    for (S signal : signals.getEnumConstants()) {
+      if (!isOn(signal)) {
+        skipped.add(signal);
+      }
+    }
+    return Collections.unmodifiableSet(skipped);
   }
 
   private static <K extends Enum<K>> Map<K, Frequency> copy(Class<K> type, Map<K, Frequency> map) {

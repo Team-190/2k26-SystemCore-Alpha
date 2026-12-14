@@ -8,6 +8,7 @@ import edu.wpi.team190.gompeilib.io.base.PositionResettableIO;
 import edu.wpi.team190.gompeilib.io.base.RequestControllableIO;
 import edu.wpi.team190.gompeilib.io.base.StickyFaultClearableIO;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
+import edu.wpi.team190.gompeilib.io.motor.config.MotorSignalGroup;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.outputs.MotorRequest;
 
@@ -31,6 +32,18 @@ public interface MotorIO
    * @param telemetry the telemetry to fill
    */
   default void updateInputs(MotorTelemetry telemetry) {}
+
+  /**
+   * Returns whether the last {@link #updateInputs} read new data for a signal group. A group with
+   * nothing new keeps its previous values, so it needn't be logged again. Defaults to always, for
+   * devices that refresh every reading each cycle.
+   *
+   * @param group the group
+   * @return whether the group has new data
+   */
+  default boolean hasNewData(MotorSignalGroup group) {
+    return true;
+  }
 
   /**
    * Returns a motor for log replay: telemetry comes from the log, so it reads nothing and applies

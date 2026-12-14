@@ -109,7 +109,7 @@ public class HomingArmTest extends GompeiLibTestBase {
     verify(motor)
         .setControl(new OpenLoopRequest.VoltageOutput(Volts.of(-1), true, CurrentHoming.OPTIONS));
 
-    reading = t -> t.torqueCurrent = Amps.of(-20);
+    reading = t -> t.output.torqueCurrent = Amps.of(-20);
     arm.periodic();
     for (int i = 0; i < 5 && !home.isFinished(); i++) {
       home.execute();

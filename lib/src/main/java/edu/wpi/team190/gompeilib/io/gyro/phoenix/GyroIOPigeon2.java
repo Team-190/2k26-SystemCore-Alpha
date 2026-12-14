@@ -19,6 +19,7 @@ import edu.wpi.team190.gompeilib.io.phoenix.SignalTracker;
 import edu.wpi.team190.gompeilib.logging.Trace;
 import java.util.Queue;
 import java.util.function.Consumer;
+import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.networktables.NetworkTablesJNI;
 import org.wpilib.units.measure.*;
 
@@ -200,16 +201,17 @@ public class GyroIOPigeon2 implements GyroIO {
     t.noMotionCount = noMotionCount.getValue();
     t.upTime = upTime.getValue();
     t.supplyVoltage = supplyVoltage.getValue();
+    faults.update();
     t.faults = faults.faults();
     t.stickyFaults = faults.stickyFaults();
 
     if (odometryTimestamps != null) {
       int samples = Math.min(odometryTimestamps.size(), odometryYawDegrees.size());
       t.odometryTimestamps = new double[samples];
-      t.odometryYawPositions = new Angle[samples];
+      t.odometryYawPositions = new Rotation2d[samples];
       for (int i = 0; i < samples; i++) {
         t.odometryTimestamps[i] = odometryTimestamps.poll();
-        t.odometryYawPositions[i] = Degrees.of(odometryYawDegrees.poll());
+        t.odometryYawPositions[i] = Rotation2d.fromDegrees(odometryYawDegrees.poll());
       }
     }
     if (headingUpdateTimestamp != null) {

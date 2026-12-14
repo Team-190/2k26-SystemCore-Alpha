@@ -3,6 +3,7 @@ package edu.wpi.team190.gompeilib.io.encoder.phoenix;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.wpilib.units.Units.Hertz;
 import static org.wpilib.units.Units.Rotations;
 
 import com.ctre.phoenix6.BaseStatusSignal;
@@ -19,6 +20,7 @@ import edu.wpi.team190.gompeilib.io.encoder.inputs.AbsoluteEncoderTelemetryAutoL
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixUtil;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.wpilib.units.measure.Frequency;
 
 public class AbsoluteEncoderIOCANcoderTest extends GompeiLibTestBase {
   private final CANcoderConfigurator configurator = mock(CANcoderConfigurator.class);
@@ -49,13 +51,16 @@ public class AbsoluteEncoderIOCANcoderTest extends GompeiLibTestBase {
               .verify(
                   () ->
                       BaseStatusSignal.setUpdateFrequencyForAll(
-                          eq(100.0), any(BaseStatusSignal[].class)));
+                          eq(Hertz.of(100.0)), any(BaseStatusSignal[].class)));
           mocks
               .phoenix()
               .verify(
                   () ->
                       PhoenixUtil.registerSignals(
-                          eq(new CANBus("rio")), any(BaseStatusSignal[].class)));
+                          eq(new CANBus("rio")),
+                          any(Frequency.class),
+                          any(BaseStatusSignal[].class)),
+                  atLeastOnce());
         });
   }
 

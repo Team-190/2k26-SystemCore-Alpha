@@ -22,7 +22,6 @@ import edu.wpi.team190.gompeilib.io.motor.config.MotorSignal;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorSignalGroup;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
-import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetryAutoLogged;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.motor.outputs.FollowerRequest;
@@ -78,11 +77,17 @@ public class MotorControllerGroup
   private record DeviceAddress(CANBusId bus, int canId) {}
 
   private record Member(
-      String key, int canId, MotorIO io, MotorTelemetryAutoLogged telemetry, FollowMode mode) {}
+      String key, int canId, MotorIO io, MotorTelemetry telemetry, FollowMode mode) {}
 
   private final Member leader;
   private final List<Member> followers = new ArrayList<>();
   private final boolean hasMirroredFollower;
+
+  /** The signal groups with at least one signal on; the others are not logged. */
+  private final List<MotorSignalGroup> loggedGroups;
+
+  private String logKeyPrefix;
+  private String[][] logKeys;
 
   /**
    * Builds the leader and every follower in {@code config}.
@@ -103,7 +108,7 @@ public class MotorControllerGroup
       }
     }
 
-    leader = new Member("Leader", config.canId, factory.create(config), newTelemetry(), null);
+    leader = new Member("Leader", config.canId, factory.create(config), new MotorTelemetry(), null);
 
     boolean mirrored = false;
     for (FollowerMotor follower : config.followers) {
@@ -162,10 +167,11 @@ public class MotorControllerGroup
               key,
               follower.canId(),
               io,
-              newTelemetry(),
+              new MotorTelemetry(),
               hardware ? FollowMode.HARDWARE : FollowMode.MIRROR));
     }
     hasMirroredFollower = mirrored;
+    loggedGroups = loggedGroups(config.signalRates);
   }
 
   /**
@@ -191,8 +197,39 @@ public class MotorControllerGroup
     }
   }
 
-  private static MotorTelemetryAutoLogged newTelemetry() {
-    return new MotorTelemetryAutoLogged();
+  /**
+   * Returns the groups with at least one signal on. A group whose signals are all off is never
+   * refreshed or read, so logging it would only repeat its defaults.
+   */
+  static List<MotorSignalGroup> loggedGroups(SignalRates<MotorSignal, MotorSignalGroup> rates) {
+    List<MotorSignalGroup> groups = new ArrayList<>();
+    for (MotorSignalGroup group : MotorSignalGroup.values()) {
+      for (MotorSignal signal : MotorSignal.values()) {
+        if (signal.group() == group && rates.isOn(signal)) {
+          groups.add(group);
+          break;
+        }
+      }
+    }
+    return List.copyOf(groups);
+  }
+
+  /** Log keys for {@code prefix}: per member, its root, then one per logged group. */
+  private String[][] logKeys(String prefix) {
+    if (!prefix.equals(logKeyPrefix)) {
+      List<Member> members = members();
+      String[][] keys = new String[members.size()][loggedGroups.size() + 1];
+      for (int m = 0; m < members.size(); m++) {
+        String root = prefix + "/" + members.get(m).key();
+        keys[m][0] = root;
+        for (int g = 0; g < loggedGroups.size(); g++) {
+          keys[m][g + 1] = root + "/" + MotorTelemetry.logName(loggedGroups.get(g));
+        }
+      }
+      logKeyPrefix = prefix;
+      logKeys = keys;
+    }
+    return logKeys;
   }
 
   /**
@@ -224,14 +261,27 @@ public class MotorControllerGroup
   /**
    * Reads every motor and logs each one under {@code prefix}: the leader as {@code Leader}, each
    * follower on the leader's bus as {@code Follower<id>}, and each follower on another bus as
-   * {@code Follower<id>@<bus>}.
+   * {@code Follower<id>@<bus>}. Each motor's connection and odometry log at its root, and each
+   * signal group with a signal on logs under its name, e.g. {@code Leader/Feedback/Position}, on
+   * cycles the motor has new data for it.
    *
    * @param prefix the log prefix, e.g. {@code "Intake/Roller"}
    */
   public void periodic(String prefix) {
-    for (Member member : members()) {
-      member.io().updateInputs(member.telemetry());
-      Logger.processInputs(prefix + "/" + member.key(), member.telemetry());
+    List<Member> members = members();
+    String[][] keys = logKeys(prefix);
+    for (int m = 0; m < members.size(); m++) {
+      MotorTelemetry telemetry = members.get(m).telemetry();
+      members.get(m).io().updateInputs(telemetry);
+      Logger.processInputs(keys[m][0], telemetry.status);
+      MotorIO io = members.get(m).io();
+      for (int g = 0; g < loggedGroups.size(); g++) {
+        MotorSignalGroup group = loggedGroups.get(g);
+        // A group without new data keeps its last logged values.
+        if (io.hasNewData(group)) {
+          Logger.processInputs(keys[m][g + 1], telemetry.group(group));
+        }
+      }
     }
   }
 
@@ -300,7 +350,7 @@ public class MotorControllerGroup
   @Override
   public boolean isConnected() {
     for (Member member : members()) {
-      if (!member.telemetry().connected) {
+      if (!member.telemetry().status.connected) {
         return false;
       }
     }

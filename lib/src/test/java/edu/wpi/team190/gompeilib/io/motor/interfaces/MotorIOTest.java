@@ -8,7 +8,7 @@ import edu.wpi.team190.gompeilib.control.TestGains;
 import edu.wpi.team190.gompeilib.io.IOTestSupport;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
-import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetryAutoLogged;
+import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.outputs.MotorRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import java.util.ArrayList;
@@ -21,7 +21,7 @@ public class MotorIOTest extends GompeiLibTestBase {
   public void testDefaultMethods() throws IllegalAccessException {
     List<MotorRequest> sent = new ArrayList<>();
     MotorIO io = sent::add;
-    MotorTelemetryAutoLogged telemetry = new MotorTelemetryAutoLogged();
+    MotorTelemetry telemetry = new MotorTelemetry();
 
     io.updateInputs(telemetry);
     io.setPosition(Rotations.of(2.0));
@@ -37,7 +37,7 @@ public class MotorIOTest extends GompeiLibTestBase {
   @Test
   public void testReplayAppliesNothing() throws IllegalAccessException {
     MotorIO replay = MotorIO.replay();
-    MotorTelemetryAutoLogged telemetry = new MotorTelemetryAutoLogged();
+    MotorTelemetry telemetry = new MotorTelemetry();
 
     assertDoesNotThrow(() -> replay.setControl(new OpenLoopRequest.VoltageOutput(Volts.of(12.0))));
     replay.updateInputs(telemetry);

@@ -4,11 +4,18 @@ import static java.util.Map.entry;
 
 import com.ctre.phoenix6.hardware.core.CoreTalonFX;
 import edu.wpi.team190.gompeilib.io.IOTestSupport;
+import edu.wpi.team190.gompeilib.io.motor.config.MotorSignalGroup;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 public class MotorTelemetryTest {
+
+  /** Every field in {@link MotorTelemetry#differential}. */
+  public static final List<String> DIFFERENTIAL_FIELDS =
+      java.util.Arrays.stream(MotorTelemetry.MotorDifferential.class.getFields())
+          .map(java.lang.reflect.Field::getName)
+          .toList();
 
   /** Which {@link MotorTelemetry} fields each TalonFX status signal fills. */
   public static final Map<String, List<String>> TALONFX_SIGNAL_TO_FIELDS =
@@ -113,5 +120,26 @@ public class MotorTelemetryTest {
         TALONFX_SIGNAL_TO_FIELDS,
         IOTestSupport.COMMON_UNMAPPED_SIGNALS,
         TALONFX_FIELDS_WITHOUT_SIGNAL);
+  }
+
+  @Test
+  public void testEveryGroupHasItsOwnFieldsAndLogName() throws ReflectiveOperationException {
+    MotorTelemetry telemetry = new MotorTelemetry();
+    java.util.Set<Object> seen =
+        java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    for (MotorSignalGroup group : MotorSignalGroup.values()) {
+      String name = MotorTelemetry.logName(group);
+      // The field holding a group is its log name with a lowercase first letter.
+      String field = Character.toLowerCase(name.charAt(0)) + name.substring(1);
+      org.junit.jupiter.api.Assertions.assertSame(
+          MotorTelemetry.class.getField(field).get(telemetry),
+          telemetry.group(group),
+          group.name());
+      org.junit.jupiter.api.Assertions.assertTrue(seen.add(telemetry.group(group)), group.name());
+    }
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "ControlState", MotorTelemetry.logName(MotorSignalGroup.CONTROL_STATE));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        "Feedback", MotorTelemetry.logName(MotorSignalGroup.FEEDBACK));
   }
 }

@@ -230,10 +230,9 @@ public class SwerveDrive extends SubsystemBase {
       if (gyroInputs.connected) {
         // Use the real gyro angle
         rawGyroRotation =
-            new Rotation2d(
-                i < gyroInputs.odometryYawPositions.length
-                    ? gyroInputs.odometryYawPositions[i]
-                    : gyroInputs.yawPosition);
+            i < gyroInputs.odometryYawPositions.length
+                ? gyroInputs.odometryYawPositions[i]
+                : new Rotation2d(gyroInputs.yawPosition);
       } else {
         // Use the angle delta from the kinematics and module deltas
         Twist2d twist = kinematics.toTwist2d(moduleDeltas);

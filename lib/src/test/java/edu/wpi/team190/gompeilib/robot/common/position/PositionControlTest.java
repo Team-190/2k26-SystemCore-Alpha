@@ -191,7 +191,7 @@ public class PositionControlTest extends GompeiLibTestBase {
   @Test
   public void testReadsAndResetsPositionInMechanismUnits() {
     PositionControl<DistanceUnit> control = control(new Setpoint<>(Meters.of(0.5), Meters.of(0.1)));
-    motors.read(t -> t.position = Radians.of(0.99));
+    motors.read(t -> t.feedback.position = Radians.of(0.99));
 
     assertEquals(0.495, ((Distance) control.getPosition()).in(Meters), 1e-9);
     assertTrue(control.atGoal());
@@ -204,7 +204,7 @@ public class PositionControlTest extends GompeiLibTestBase {
   @Test
   public void testWaitsALoopBeforeCheckingTheGoal() {
     PositionControl<DistanceUnit> control = control(new Setpoint<>(Meters.of(0), Meters.of(0.1)));
-    motors.read(t -> t.position = Radians.of(0));
+    motors.read(t -> t.feedback.position = Radians.of(0));
     assertTrue(control.atGoal());
 
     Command wait = control.waitUntilAtGoal();

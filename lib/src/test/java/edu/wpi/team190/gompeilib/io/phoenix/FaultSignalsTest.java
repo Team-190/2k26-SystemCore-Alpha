@@ -4,161 +4,147 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.ctre.phoenix6.StatusSignal;
-import edu.wpi.team190.gompeilib.io.base.HardwareFault;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("unchecked") // Mockito mocks of generic types
 public class FaultSignalsTest {
 
-  private enum TestFault implements HardwareFault {
-    HARDWARE(0),
-    FIVE_V_TOO_HIGH(5);
+  /** A stand-in device with two faults, each with a live and a sticky signal. */
+  public static class Device {
+    public final StatusSignal<Boolean> hardware = signal(true);
+    public final StatusSignal<Boolean> fiveVTooHigh = signal(false);
+    public final StatusSignal<Boolean> stickyHardware = signal(false);
+    public final StatusSignal<Boolean> stickyFiveVTooHigh = signal(true);
 
-    private final int bit;
-
-    TestFault(int bit) {
-      this.bit = bit;
+    public StatusSignal<Boolean> getFault_Hardware() {
+      return hardware;
     }
 
-    @Override
-    public int bit() {
-      return bit;
+    public StatusSignal<Boolean> getFault_5VTooHigh() {
+      return fiveVTooHigh;
+    }
+
+    public StatusSignal<Boolean> getStickyFault_Hardware() {
+      return stickyHardware;
+    }
+
+    public StatusSignal<Boolean> getStickyFault_5VTooHigh() {
+      return stickyFiveVTooHigh;
     }
   }
 
-  private enum MissingFault implements HardwareFault {
-    HARDWARE(0),
-    FIVE_V_TOO_HIGH(1),
-    NOT_ON_DEVICE(2);
+  /** The faults {@link Device} reports. */
+  public enum TestFault implements PhoenixFault<Device> {
+    HARDWARE(0, Device::getFault_Hardware, Device::getStickyFault_Hardware),
+    FIVE_V_TOO_HIGH(5, Device::getFault_5VTooHigh, Device::getStickyFault_5VTooHigh);
 
     private final int bit;
+    private final Function<Device, StatusSignal<Boolean>> live;
+    private final Function<Device, StatusSignal<Boolean>> sticky;
 
-    MissingFault(int bit) {
+    TestFault(
+        int bit,
+        Function<Device, StatusSignal<Boolean>> live,
+        Function<Device, StatusSignal<Boolean>> sticky) {
       this.bit = bit;
+      this.live = live;
+      this.sticky = sticky;
     }
 
     @Override
     public int bit() {
       return bit;
+    }
+
+    @Override
+    public Function<Device, StatusSignal<Boolean>> live() {
+      return live;
+    }
+
+    @Override
+    public Function<Device, StatusSignal<Boolean>> sticky() {
+      return sticky;
     }
   }
 
   private static StatusSignal<Boolean> signal(boolean value) {
     StatusSignal<Boolean> signal = mock(StatusSignal.class);
     when(signal.getValue()).thenReturn(value);
+    when(signal.hasUpdated()).thenReturn(true);
     return signal;
   }
 
-  /** A stand-in device whose hardware fault and sticky 5 V fault are active. */
-  public static class Device {
-    public StatusSignal<Boolean> getFault_Hardware() {
-      return signal(true);
-    }
-
-    public StatusSignal<Boolean> getFault_5VTooHigh() {
-      return signal(false);
-    }
-
-    public StatusSignal<Boolean> getStickyFault_Hardware() {
-      return signal(false);
-    }
-
-    public StatusSignal<Boolean> getStickyFault_5VTooHigh() {
-      return signal(true);
-    }
-
-    /** Not a fault getter: it takes an argument. */
-    public StatusSignal<Boolean> getFault_Hardware(double timeout) {
-      return signal(true);
-    }
-
-    public StatusSignal<Boolean> getVersion() {
-      return signal(true);
-    }
-  }
-
-  /** A device with a fault the enum doesn't name. */
-  public static class ExtraFaultDevice extends Device {
-    public StatusSignal<Boolean> getFault_Unexpected() {
-      return signal(true);
-    }
-  }
-
-  /** A device that reports live faults but no sticky faults. */
-  public static class LiveOnlyDevice {
-    public StatusSignal<Boolean> getFault_Hardware() {
-      return signal(true);
-    }
-
-    public StatusSignal<Boolean> getFault_5VTooHigh() {
-      return signal(true);
-    }
-  }
-
-  /** A device whose fault getter fails. */
-  public static class BrokenDevice extends Device {
-    @Override
-    public StatusSignal<Boolean> getFault_Hardware() {
-      throw new IllegalStateException("broken");
-    }
+  private static FaultSignals<TestFault> track(Device device, List<String> tracked) {
+    return FaultSignals.of(
+        device,
+        TestFault.class,
+        signal -> {
+          tracked.add("live");
+          return signal;
+        },
+        signal -> {
+          tracked.add("sticky");
+          return signal;
+        });
   }
 
   @Test
-  public void testPacksLiveAndStickyFaults() {
+  public void testTracksEveryFaultsLiveAndStickySignal() {
     List<String> tracked = new ArrayList<>();
-    FaultSignals<TestFault> faults =
-        FaultSignals.of(
-            new Device(),
-            TestFault.class,
-            signal -> {
-              tracked.add("live");
-              return signal;
-            },
-            signal -> {
-              tracked.add("sticky");
-              return signal;
-            });
+    track(new Device(), tracked);
 
-    assertEquals(TestFault.HARDWARE.mask(), faults.faults());
-    assertEquals(TestFault.FIVE_V_TOO_HIGH.mask(), faults.stickyFaults());
     assertEquals(2, tracked.stream().filter("live"::equals).count());
     assertEquals(2, tracked.stream().filter("sticky"::equals).count());
   }
 
   @Test
-  public void shouldRejectAFaultTheEnumDoesNotName() {
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            FaultSignals.of(
-                new ExtraFaultDevice(), TestFault.class, signal -> signal, signal -> signal));
+  public void testPacksLiveAndStickyFaultsOnUpdate() {
+    FaultSignals<TestFault> faults = track(new Device(), new ArrayList<>());
+    assertEquals(0L, faults.faults());
+    assertEquals(0L, faults.stickyFaults());
+
+    assertTrue(faults.update());
+    assertEquals(TestFault.HARDWARE.mask(), faults.faults());
+    assertEquals(TestFault.FIVE_V_TOO_HIGH.mask(), faults.stickyFaults());
   }
 
   @Test
-  public void shouldRejectAFaultTheDeviceDoesNotReport() {
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            FaultSignals.of(new Device(), MissingFault.class, signal -> signal, signal -> signal));
+  public void testKeepsThePackedFaultsWhenNothingIsNew() {
+    Device device = new Device();
+    FaultSignals<TestFault> faults = track(device, new ArrayList<>());
+    faults.update();
+    for (StatusSignal<Boolean> signal :
+        List.of(
+            device.hardware,
+            device.fiveVTooHigh,
+            device.stickyHardware,
+            device.stickyFiveVTooHigh)) {
+      when(signal.hasUpdated()).thenReturn(false);
+      when(signal.getValue()).thenReturn(false);
+    }
+
+    assertFalse(faults.update());
+    assertEquals(TestFault.HARDWARE.mask(), faults.faults());
+    assertEquals(TestFault.FIVE_V_TOO_HIGH.mask(), faults.stickyFaults());
   }
 
   @Test
-  public void shouldRejectAFaultWithoutAStickyGetter() {
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            FaultSignals.of(
-                new LiveOnlyDevice(), TestFault.class, signal -> signal, signal -> signal));
-  }
+  public void testRepacksOnlyTheSideWithNewData() {
+    Device device = new Device();
+    FaultSignals<TestFault> faults = track(device, new ArrayList<>());
+    faults.update();
+    when(device.hardware.hasUpdated()).thenReturn(false);
+    when(device.fiveVTooHigh.hasUpdated()).thenReturn(false);
+    when(device.hardware.getValue()).thenReturn(false);
+    when(device.stickyHardware.getValue()).thenReturn(true);
 
-  @Test
-  public void shouldWrapAFailingGetter() {
-    assertThrows(
-        IllegalStateException.class,
-        () ->
-            FaultSignals.of(
-                new BrokenDevice(), TestFault.class, signal -> signal, signal -> signal));
+    assertTrue(faults.update());
+    // Live faults had nothing new, so they keep their last value.
+    assertEquals(TestFault.HARDWARE.mask(), faults.faults());
+    assertEquals(
+        TestFault.HARDWARE.mask() | TestFault.FIVE_V_TOO_HIGH.mask(), faults.stickyFaults());
   }
 }

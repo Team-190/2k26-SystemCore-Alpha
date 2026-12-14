@@ -40,7 +40,10 @@ import org.wpilib.units.TorqueUnit;
 import org.wpilib.units.VoltageUnit;
 import org.wpilib.units.measure.*;
 
-/** A TalonFX motor controller. Logs every status signal the device publishes. */
+/**
+ * A TalonFX motor controller. Reads every status signal the device publishes; signals whose rate is
+ * zero are never refreshed or read, and their telemetry fields keep their defaults.
+ */
 public class MotorIOTalonFX implements MotorIO {
   /** The controller family TalonFX motors belong to, for hardware following. */
   public static final String FAMILY = "TalonFX";
@@ -129,6 +132,9 @@ public class MotorIOTalonFX implements MotorIO {
   private final Queue<Double> odometryPositionRotations;
 
   private boolean connected = false;
+
+  /** Whether each {@link MotorSignalGroup} got new data in the last read, by ordinal. */
+  private final boolean[] updated = new boolean[MotorSignalGroup.values().length];
 
   /**
    * Creates and configures a TalonFX without odometry sampling.
@@ -288,6 +294,20 @@ public class MotorIOTalonFX implements MotorIO {
     };
   }
 
+  /** Whether a signal has new data since the last read; marks its group as having new data. */
+  private boolean fresh(MotorSignal signal, BaseStatusSignal status) {
+    if (status.hasUpdated()) {
+      updated[signal.group().ordinal()] = true;
+      return true;
+    }
+    return false;
+  }
+
+  @Override
+  public boolean hasNewData(MotorSignalGroup group) {
+    return updated[group.ordinal()];
+  }
+
   private <T> StatusSignal<T> track(MotorSignal signal, StatusSignal<T> status) {
     return signals.track(signal, status);
   }
@@ -295,102 +315,209 @@ public class MotorIOTalonFX implements MotorIO {
   @Override
   @Trace
   public void updateInputs(MotorTelemetry t) {
+    // Read a signal only when Phoenix has new data for it: slow signals refresh every few cycles,
+    // and signals that are off never do. Fields without new data keep their last values.
+    java.util.Arrays.fill(updated, false);
     connected = BaseStatusSignal.isAllGood(position, velocity, motorVoltage);
-    t.connected = connected;
-    t.firmwareVersion = version.getValue();
-    t.isProLicensed = isProLicensed.getValue();
-    t.position = position.getValue();
-    t.velocity = velocity.getValue();
-    t.acceleration = acceleration.getValue();
-    t.rotorPosition = rotorPosition.getValue();
-    t.rotorVelocity = rotorVelocity.getValue();
-    t.appliedVoltage = motorVoltage.getValue();
-    t.supplyVoltage = supplyVoltage.getValue();
-    t.dutyCycle = dutyCycle.getValue();
-    t.supplyCurrent = supplyCurrent.getValue();
-    t.outputCurrent = statorCurrent.getValue();
-    t.torqueCurrent = torqueCurrent.getValue();
-    t.deviceTemperature = deviceTemp.getValue();
-    t.processorTemperature = processorTemp.getValue();
-    t.ancillaryDeviceTemperature = ancillaryDeviceTemp.getValue();
-    t.rotorPolarity = TalonFXConversions.toRotorPolarity(rotorPolarity.getValue());
-    t.connectedMotor = TalonFXConversions.toConnectedMotor(connectedMotor.getValue());
-    t.motorKT = motorKT.getValue();
-    t.motorKV = motorKV.getValue();
-    t.motorStallCurrent = motorStallCurrent.getValue();
-    t.robotEnabled = robotEnable.getValue() == RobotEnableValue.Enabled;
-    t.deviceEnabled = deviceEnable.getValue() == DeviceEnableValue.Enabled;
-    t.motorOutputStatus = TalonFXConversions.toMotorOutputStatus(motorOutputStatus.getValue());
-    t.bridgeOutput = TalonFXConversions.toBridgeOutput(bridgeOutput.getValue());
+    t.status.connected = connected;
+    if (fresh(MotorSignal.FIRMWARE_VERSION, version))
+      t.identity.firmwareVersion = version.getValue();
+    if (fresh(MotorSignal.IS_PRO_LICENSED, isProLicensed))
+      t.identity.isProLicensed = isProLicensed.getValue();
+    if (fresh(MotorSignal.POSITION, position)) t.feedback.position = position.getValue();
+    if (fresh(MotorSignal.VELOCITY, velocity)) t.feedback.velocity = velocity.getValue();
+    if (fresh(MotorSignal.ACCELERATION, acceleration))
+      t.feedback.acceleration = acceleration.getValue();
+    if (fresh(MotorSignal.ROTOR_POSITION, rotorPosition))
+      t.feedback.rotorPosition = rotorPosition.getValue();
+    if (fresh(MotorSignal.ROTOR_VELOCITY, rotorVelocity))
+      t.feedback.rotorVelocity = rotorVelocity.getValue();
+    if (fresh(MotorSignal.APPLIED_VOLTAGE, motorVoltage))
+      t.output.appliedVoltage = motorVoltage.getValue();
+    if (fresh(MotorSignal.SUPPLY_VOLTAGE, supplyVoltage))
+      t.output.supplyVoltage = supplyVoltage.getValue();
+    if (fresh(MotorSignal.DUTY_CYCLE, dutyCycle)) t.output.dutyCycle = dutyCycle.getValue();
+    if (fresh(MotorSignal.SUPPLY_CURRENT, supplyCurrent))
+      t.current.supplyCurrent = supplyCurrent.getValue();
+    if (fresh(MotorSignal.OUTPUT_CURRENT, statorCurrent))
+      t.current.outputCurrent = statorCurrent.getValue();
+    if (fresh(MotorSignal.TORQUE_CURRENT, torqueCurrent))
+      t.output.torqueCurrent = torqueCurrent.getValue();
+    if (fresh(MotorSignal.DEVICE_TEMPERATURE, deviceTemp))
+      t.thermal.deviceTemperature = deviceTemp.getValue();
+    if (fresh(MotorSignal.PROCESSOR_TEMPERATURE, processorTemp))
+      t.thermal.processorTemperature = processorTemp.getValue();
+    if (fresh(MotorSignal.ANCILLARY_DEVICE_TEMPERATURE, ancillaryDeviceTemp)) {
+      t.thermal.ancillaryDeviceTemperature = ancillaryDeviceTemp.getValue();
+    }
+    if (fresh(MotorSignal.ROTOR_POLARITY, rotorPolarity)) {
+      t.identity.rotorPolarity = TalonFXConversions.toRotorPolarity(rotorPolarity.getValue());
+    }
+    if (fresh(MotorSignal.CONNECTED_MOTOR, connectedMotor)) {
+      t.identity.connectedMotor = TalonFXConversions.toConnectedMotor(connectedMotor.getValue());
+    }
+    if (fresh(MotorSignal.MOTOR_KT, motorKT)) t.identity.motorKT = motorKT.getValue();
+    if (fresh(MotorSignal.MOTOR_KV, motorKV)) t.identity.motorKV = motorKV.getValue();
+    if (fresh(MotorSignal.MOTOR_STALL_CURRENT, motorStallCurrent))
+      t.identity.motorStallCurrent = motorStallCurrent.getValue();
+    if (fresh(MotorSignal.ROBOT_ENABLED, robotEnable)) {
+      t.controlState.robotEnabled = robotEnable.getValue() == RobotEnableValue.Enabled;
+    }
+    if (fresh(MotorSignal.DEVICE_ENABLED, deviceEnable)) {
+      t.controlState.deviceEnabled = deviceEnable.getValue() == DeviceEnableValue.Enabled;
+    }
+    if (fresh(MotorSignal.MOTOR_OUTPUT_STATUS, motorOutputStatus)) {
+      t.controlState.motorOutputStatus =
+          TalonFXConversions.toMotorOutputStatus(motorOutputStatus.getValue());
+    }
+    if (fresh(MotorSignal.BRIDGE_OUTPUT, bridgeOutput)) {
+      t.controlState.bridgeOutput = TalonFXConversions.toBridgeOutput(bridgeOutput.getValue());
+    }
+    if (fresh(MotorSignal.CONTROL_MODE, controlMode)) {
+      ControlModeValue mode = controlMode.getValue();
+      t.controlState.controlMode = TalonFXConversions.toControlMode(mode);
+      t.controlState.focActive = TalonFXConversions.isFOC(mode);
+    }
+    if (fresh(MotorSignal.GAIN_SLOT, closedLoopSlot)) {
+      t.controlState.gainSlot = TalonFXConversions.toGainSlot(closedLoopSlot.getValue());
+    }
+    boolean onPosition = TalonFXConversions.isPositionMode(t.controlState.controlMode);
+    boolean onVelocity = TalonFXConversions.isVelocityMode(t.controlState.controlMode);
+    if (fresh(MotorSignal.CLOSED_LOOP_REFERENCE, closedLoopReference)) {
+      double reference = closedLoopReference.getValue();
+      t.closedLoop.closedLoopPositionReference = Rotations.of(onPosition ? reference : 0.0);
+      t.closedLoop.closedLoopVelocityReference =
+          RotationsPerSecond.of(onVelocity ? reference : 0.0);
+    }
+    if (fresh(MotorSignal.CLOSED_LOOP_REFERENCE_SLOPE, closedLoopReferenceSlope)) {
+      double slope = closedLoopReferenceSlope.getValue();
+      t.closedLoop.closedLoopPositionReferenceSlope =
+          RotationsPerSecond.of(onPosition ? slope : 0.0);
+      t.closedLoop.closedLoopVelocityReferenceSlope =
+          RotationsPerSecondPerSecond.of(onVelocity ? slope : 0.0);
+    }
+    if (fresh(MotorSignal.CLOSED_LOOP_ERROR, closedLoopError)) {
+      double error = closedLoopError.getValue();
+      t.closedLoop.closedLoopPositionError = Rotations.of(onPosition ? error : 0.0);
+      t.closedLoop.closedLoopVelocityError = RotationsPerSecond.of(onVelocity ? error : 0.0);
+    }
+    if (fresh(MotorSignal.CLOSED_LOOP_PROPORTIONAL_OUTPUT, closedLoopProportionalOutput)) {
+      t.closedLoop.closedLoopProportionalOutput = closedLoopProportionalOutput.getValue();
+    }
+    if (fresh(MotorSignal.CLOSED_LOOP_INTEGRATED_OUTPUT, closedLoopIntegratedOutput)) {
+      t.closedLoop.closedLoopIntegratedOutput = closedLoopIntegratedOutput.getValue();
+    }
+    if (fresh(MotorSignal.CLOSED_LOOP_DERIVATIVE_OUTPUT, closedLoopDerivativeOutput)) {
+      t.closedLoop.closedLoopDerivativeOutput = closedLoopDerivativeOutput.getValue();
+    }
+    if (fresh(MotorSignal.CLOSED_LOOP_FEEDFORWARD, closedLoopFeedForward)) {
+      t.closedLoop.closedLoopFeedforward = closedLoopFeedForward.getValue();
+    }
+    if (fresh(MotorSignal.CLOSED_LOOP_OUTPUT, closedLoopOutput))
+      t.closedLoop.closedLoopOutput = closedLoopOutput.getValue();
+    if (fresh(MotorSignal.PROFILE_AT_TARGET, motionMagicAtTarget))
+      t.closedLoop.profileAtTarget = motionMagicAtTarget.getValue();
+    if (fresh(MotorSignal.PROFILE_RUNNING, motionMagicIsRunning))
+      t.closedLoop.profileRunning = motionMagicIsRunning.getValue();
 
-    ControlModeValue mode = controlMode.getValue();
-    t.controlMode = TalonFXConversions.toControlMode(mode);
-    t.focActive = TalonFXConversions.isFOC(mode);
-    t.gainSlot = TalonFXConversions.toGainSlot(closedLoopSlot.getValue());
-    boolean onPosition = TalonFXConversions.isPositionMode(t.controlMode);
-    boolean onVelocity = TalonFXConversions.isVelocityMode(t.controlMode);
-    double reference = closedLoopReference.getValue();
-    double slope = closedLoopReferenceSlope.getValue();
-    double error = closedLoopError.getValue();
-    t.closedLoopPositionReference = Rotations.of(onPosition ? reference : 0.0);
-    t.closedLoopPositionReferenceSlope = RotationsPerSecond.of(onPosition ? slope : 0.0);
-    t.closedLoopPositionError = Rotations.of(onPosition ? error : 0.0);
-    t.closedLoopVelocityReference = RotationsPerSecond.of(onVelocity ? reference : 0.0);
-    t.closedLoopVelocityReferenceSlope = RotationsPerSecondPerSecond.of(onVelocity ? slope : 0.0);
-    t.closedLoopVelocityError = RotationsPerSecond.of(onVelocity ? error : 0.0);
-    t.closedLoopProportionalOutput = closedLoopProportionalOutput.getValue();
-    t.closedLoopIntegratedOutput = closedLoopIntegratedOutput.getValue();
-    t.closedLoopDerivativeOutput = closedLoopDerivativeOutput.getValue();
-    t.closedLoopFeedforward = closedLoopFeedForward.getValue();
-    t.closedLoopOutput = closedLoopOutput.getValue();
-    t.profileAtTarget = motionMagicAtTarget.getValue();
-    t.profileRunning = motionMagicIsRunning.getValue();
+    if (fresh(MotorSignal.DIFFERENTIAL_CONTROL_MODE, differentialControlMode)) {
+      DifferentialControlModeValue differentialMode = differentialControlMode.getValue();
+      t.differential.differentialControlMode = TalonFXConversions.toControlMode(differentialMode);
+      t.differential.differentialFocActive = TalonFXConversions.isFOC(differentialMode);
+    }
+    if (fresh(MotorSignal.DIFFERENTIAL_AVERAGE_POSITION, differentialAveragePosition)) {
+      t.differential.differentialAveragePosition = differentialAveragePosition.getValue();
+    }
+    if (fresh(MotorSignal.DIFFERENTIAL_AVERAGE_VELOCITY, differentialAverageVelocity)) {
+      t.differential.differentialAverageVelocity = differentialAverageVelocity.getValue();
+    }
+    if (fresh(MotorSignal.DIFFERENTIAL_DIFFERENCE_POSITION, differentialDifferencePosition)) {
+      t.differential.differentialDifferencePosition = differentialDifferencePosition.getValue();
+    }
+    if (fresh(MotorSignal.DIFFERENTIAL_DIFFERENCE_VELOCITY, differentialDifferenceVelocity)) {
+      t.differential.differentialDifferenceVelocity = differentialDifferenceVelocity.getValue();
+    }
+    if (fresh(MotorSignal.DIFFERENTIAL_GAIN_SLOT, differentialClosedLoopSlot)) {
+      t.differential.differentialGainSlot =
+          TalonFXConversions.toGainSlot(differentialClosedLoopSlot.getValue());
+    }
+    if (fresh(MotorSignal.DIFFERENTIAL_OUTPUT, differentialOutput))
+      t.differential.differentialOutput = differentialOutput.getValue();
+    if (fresh(
+        MotorSignal.DIFFERENTIAL_CLOSED_LOOP_PROPORTIONAL_OUTPUT,
+        differentialClosedLoopProportionalOutput)) {
+      t.differential.differentialClosedLoopProportionalOutput =
+          differentialClosedLoopProportionalOutput.getValue();
+    }
+    if (fresh(
+        MotorSignal.DIFFERENTIAL_CLOSED_LOOP_INTEGRATED_OUTPUT,
+        differentialClosedLoopIntegratedOutput)) {
+      t.differential.differentialClosedLoopIntegratedOutput =
+          differentialClosedLoopIntegratedOutput.getValue();
+    }
+    if (fresh(
+        MotorSignal.DIFFERENTIAL_CLOSED_LOOP_DERIVATIVE_OUTPUT,
+        differentialClosedLoopDerivativeOutput)) {
+      t.differential.differentialClosedLoopDerivativeOutput =
+          differentialClosedLoopDerivativeOutput.getValue();
+    }
+    if (fresh(
+        MotorSignal.DIFFERENTIAL_CLOSED_LOOP_FEEDFORWARD, differentialClosedLoopFeedForward)) {
+      t.differential.differentialClosedLoopFeedforward =
+          differentialClosedLoopFeedForward.getValue();
+    }
+    if (fresh(MotorSignal.DIFFERENTIAL_CLOSED_LOOP_OUTPUT, differentialClosedLoopOutput)) {
+      t.differential.differentialClosedLoopOutput = differentialClosedLoopOutput.getValue();
+    }
+    boolean differentialOnPosition =
+        TalonFXConversions.isPositionMode(t.differential.differentialControlMode);
+    boolean differentialOnVelocity =
+        TalonFXConversions.isVelocityMode(t.differential.differentialControlMode);
+    if (fresh(MotorSignal.DIFFERENTIAL_CLOSED_LOOP_REFERENCE, differentialClosedLoopReference)) {
+      double reference = differentialClosedLoopReference.getValue();
+      t.differential.differentialClosedLoopPositionReference =
+          Rotations.of(differentialOnPosition ? reference : 0.0);
+      t.differential.differentialClosedLoopVelocityReference =
+          RotationsPerSecond.of(differentialOnVelocity ? reference : 0.0);
+    }
+    if (fresh(
+        MotorSignal.DIFFERENTIAL_CLOSED_LOOP_REFERENCE_SLOPE,
+        differentialClosedLoopReferenceSlope)) {
+      double slope = differentialClosedLoopReferenceSlope.getValue();
+      t.differential.differentialClosedLoopPositionReferenceSlope =
+          RotationsPerSecond.of(differentialOnPosition ? slope : 0.0);
+      t.differential.differentialClosedLoopVelocityReferenceSlope =
+          RotationsPerSecondPerSecond.of(differentialOnVelocity ? slope : 0.0);
+    }
+    if (fresh(MotorSignal.DIFFERENTIAL_CLOSED_LOOP_ERROR, differentialClosedLoopError)) {
+      double error = differentialClosedLoopError.getValue();
+      t.differential.differentialClosedLoopPositionError =
+          Rotations.of(differentialOnPosition ? error : 0.0);
+      t.differential.differentialClosedLoopVelocityError =
+          RotationsPerSecond.of(differentialOnVelocity ? error : 0.0);
+    }
 
-    DifferentialControlModeValue differentialMode = differentialControlMode.getValue();
-    t.differentialControlMode = TalonFXConversions.toControlMode(differentialMode);
-    t.differentialFocActive = TalonFXConversions.isFOC(differentialMode);
-    t.differentialAveragePosition = differentialAveragePosition.getValue();
-    t.differentialAverageVelocity = differentialAverageVelocity.getValue();
-    t.differentialDifferencePosition = differentialDifferencePosition.getValue();
-    t.differentialDifferenceVelocity = differentialDifferenceVelocity.getValue();
-    t.differentialGainSlot = TalonFXConversions.toGainSlot(differentialClosedLoopSlot.getValue());
-    t.differentialOutput = differentialOutput.getValue();
-    t.differentialClosedLoopProportionalOutput =
-        differentialClosedLoopProportionalOutput.getValue();
-    t.differentialClosedLoopIntegratedOutput = differentialClosedLoopIntegratedOutput.getValue();
-    t.differentialClosedLoopDerivativeOutput = differentialClosedLoopDerivativeOutput.getValue();
-    t.differentialClosedLoopFeedforward = differentialClosedLoopFeedForward.getValue();
-    t.differentialClosedLoopOutput = differentialClosedLoopOutput.getValue();
-    boolean differentialOnPosition = TalonFXConversions.isPositionMode(t.differentialControlMode);
-    boolean differentialOnVelocity = TalonFXConversions.isVelocityMode(t.differentialControlMode);
-    double differentialReference = differentialClosedLoopReference.getValue();
-    double differentialSlope = differentialClosedLoopReferenceSlope.getValue();
-    double differentialError = differentialClosedLoopError.getValue();
-    t.differentialClosedLoopPositionReference =
-        Rotations.of(differentialOnPosition ? differentialReference : 0.0);
-    t.differentialClosedLoopPositionReferenceSlope =
-        RotationsPerSecond.of(differentialOnPosition ? differentialSlope : 0.0);
-    t.differentialClosedLoopPositionError =
-        Rotations.of(differentialOnPosition ? differentialError : 0.0);
-    t.differentialClosedLoopVelocityReference =
-        RotationsPerSecond.of(differentialOnVelocity ? differentialReference : 0.0);
-    t.differentialClosedLoopVelocityReferenceSlope =
-        RotationsPerSecondPerSecond.of(differentialOnVelocity ? differentialSlope : 0.0);
-    t.differentialClosedLoopVelocityError =
-        RotationsPerSecond.of(differentialOnVelocity ? differentialError : 0.0);
-
-    t.forwardLimitSwitchAsserted = forwardLimit.getValue() == ForwardLimitValue.ClosedToGround;
-    t.reverseLimitSwitchAsserted = reverseLimit.getValue() == ReverseLimitValue.ClosedToGround;
-    t.faults = faults.faults();
-    t.stickyFaults = faults.stickyFaults();
+    if (fresh(MotorSignal.FORWARD_LIMIT_SWITCH_ASSERTED, forwardLimit)) {
+      t.limits.forwardLimitSwitchAsserted =
+          forwardLimit.getValue() == ForwardLimitValue.ClosedToGround;
+    }
+    if (fresh(MotorSignal.REVERSE_LIMIT_SWITCH_ASSERTED, reverseLimit)) {
+      t.limits.reverseLimitSwitchAsserted =
+          reverseLimit.getValue() == ReverseLimitValue.ClosedToGround;
+    }
+    if (faults.update()) {
+      t.faults.faults = faults.faults();
+      t.faults.stickyFaults = faults.stickyFaults();
+      updated[MotorSignalGroup.FAULTS.ordinal()] = true;
+    }
 
     if (odometryTimestamps != null) {
       int samples = Math.min(odometryTimestamps.size(), odometryPositionRotations.size());
-      t.odometryTimestamps = new double[samples];
-      t.odometryPositions = new Angle[samples];
+      t.status.odometryTimestamps = new double[samples];
+      t.status.odometryPositions = new Angle[samples];
       for (int i = 0; i < samples; i++) {
-        t.odometryTimestamps[i] = odometryTimestamps.poll();
-        t.odometryPositions[i] = Rotations.of(odometryPositionRotations.poll());
+        t.status.odometryTimestamps[i] = odometryTimestamps.poll();
+        t.status.odometryPositions[i] = Rotations.of(odometryPositionRotations.poll());
       }
     }
   }

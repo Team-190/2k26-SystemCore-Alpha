@@ -21,7 +21,7 @@ import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.SoftLimits;
 import edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorControlMode;
-import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetryAutoLogged;
+import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.inputs.RotorPolarity;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.motor.outputs.AxisRequest;
@@ -51,7 +51,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
   private static final double GEAR_RATIO = 5.0;
 
   private MechanismSim mechanism;
-  private MotorTelemetryAutoLogged telemetry;
+  private MotorTelemetry telemetry;
 
   @BeforeEach
   public void setUp() {
@@ -64,7 +64,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
             PlantCharacterization.ofInertia(
                     DCMotor.getKrakenX60(1), GEAR_RATIO, KilogramSquareMeters.of(0.001))
                 .build());
-    telemetry = new MotorTelemetryAutoLogged();
+    telemetry = new MotorTelemetry();
   }
 
   @AfterEach
@@ -149,34 +149,38 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 25);
 
-    assertTrue(telemetry.connected);
-    assertEquals(6.0, telemetry.appliedVoltage.in(Volts), 1e-9);
-    assertEquals(0.5, telemetry.dutyCycle, 1e-9);
-    assertEquals(12.0, telemetry.supplyVoltage.in(Volts), 1e-9);
-    assertEquals(MotorControlMode.VOLTAGE_OUTPUT, telemetry.controlMode);
-    assertFalse(telemetry.focActive);
-    assertTrue(telemetry.robotEnabled);
-    assertTrue(telemetry.deviceEnabled);
-    assertTrue(telemetry.velocity.in(RotationsPerSecond) > 0);
+    assertTrue(telemetry.status.connected);
+    assertEquals(6.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(0.5, telemetry.output.dutyCycle, 1e-9);
+    assertEquals(12.0, telemetry.output.supplyVoltage.in(Volts), 1e-9);
+    assertEquals(MotorControlMode.VOLTAGE_OUTPUT, telemetry.controlState.controlMode);
+    assertFalse(telemetry.controlState.focActive);
+    assertTrue(telemetry.controlState.robotEnabled);
+    assertTrue(telemetry.controlState.deviceEnabled);
+    assertTrue(telemetry.feedback.velocity.in(RotationsPerSecond) > 0);
     assertEquals(
-        telemetry.position.in(Rotations) * GEAR_RATIO, telemetry.rotorPosition.in(Rotations), 1e-9);
-    assertEquals(
-        telemetry.velocity.in(RotationsPerSecond) * GEAR_RATIO,
-        telemetry.rotorVelocity.in(RotationsPerSecond),
+        telemetry.feedback.position.in(Rotations) * GEAR_RATIO,
+        telemetry.feedback.rotorPosition.in(Rotations),
         1e-9);
     assertEquals(
-        telemetry.acceleration.in(RotationsPerSecondPerSecond) * GEAR_RATIO,
-        telemetry.rotorAcceleration.in(RotationsPerSecondPerSecond),
+        telemetry.feedback.velocity.in(RotationsPerSecond) * GEAR_RATIO,
+        telemetry.feedback.rotorVelocity.in(RotationsPerSecond),
         1e-9);
-    assertEquals(mechanism.currentDraw().in(Amps), telemetry.outputCurrent.in(Amps), 1e-9);
-    assertEquals(telemetry.outputCurrent, telemetry.torqueCurrent);
     assertEquals(
-        Math.abs(telemetry.outputCurrent.in(Amps) * 0.5), telemetry.supplyCurrent.in(Amps), 1e-9);
-    assertEquals(RotorPolarity.COUNTER_CLOCKWISE_POSITIVE, telemetry.rotorPolarity);
+        telemetry.feedback.acceleration.in(RotationsPerSecondPerSecond) * GEAR_RATIO,
+        telemetry.feedback.rotorAcceleration.in(RotationsPerSecondPerSecond),
+        1e-9);
+    assertEquals(mechanism.currentDraw().in(Amps), telemetry.current.outputCurrent.in(Amps), 1e-9);
+    assertEquals(telemetry.current.outputCurrent, telemetry.output.torqueCurrent);
+    assertEquals(
+        Math.abs(telemetry.current.outputCurrent.in(Amps) * 0.5),
+        telemetry.current.supplyCurrent.in(Amps),
+        1e-9);
+    assertEquals(RotorPolarity.COUNTER_CLOCKWISE_POSITIVE, telemetry.identity.rotorPolarity);
     DCMotor gearbox = mechanism.gearbox();
-    assertEquals(gearbox.Kt, telemetry.motorKT.in(NewtonMetersPerAmp), 1e-9);
-    assertEquals(gearbox.Kv, telemetry.motorKV.in(RadiansPerSecondPerVolt), 1e-9);
-    assertEquals(gearbox.stallCurrent, telemetry.motorStallCurrent.in(Amps), 1e-9);
+    assertEquals(gearbox.Kt, telemetry.identity.motorKT.in(NewtonMetersPerAmp), 1e-9);
+    assertEquals(gearbox.Kv, telemetry.identity.motorKV.in(RadiansPerSecondPerVolt), 1e-9);
+    assertEquals(gearbox.stallCurrent, telemetry.identity.motorStallCurrent.in(Amps), 1e-9);
   }
 
   @Test
@@ -185,7 +189,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    assertEquals(RotorPolarity.CLOCKWISE_POSITIVE, telemetry.rotorPolarity);
+    assertEquals(RotorPolarity.CLOCKWISE_POSITIVE, telemetry.identity.rotorPolarity);
   }
 
   @Test
@@ -196,11 +200,11 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 5);
 
-    assertEquals(0.0, telemetry.appliedVoltage.in(Volts));
-    assertEquals(MotorControlMode.DISABLED, telemetry.controlMode);
-    assertFalse(telemetry.focActive);
-    assertFalse(telemetry.robotEnabled);
-    assertEquals(0.0, telemetry.velocity.in(RotationsPerSecond), 1e-9);
+    assertEquals(0.0, telemetry.output.appliedVoltage.in(Volts));
+    assertEquals(MotorControlMode.DISABLED, telemetry.controlState.controlMode);
+    assertFalse(telemetry.controlState.focActive);
+    assertFalse(telemetry.controlState.robotEnabled);
+    assertEquals(0.0, telemetry.feedback.velocity.in(RotationsPerSecond), 1e-9);
   }
 
   @Test
@@ -212,12 +216,12 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     runOneStep(motor);
     DCMotor gearbox = mechanism.gearbox();
     // At rest there's no back-EMF, so 20 A takes 20·R volts
-    assertEquals(20.0 * gearbox.R, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(20.0 * gearbox.R, telemetry.output.appliedVoltage.in(Volts), 1e-9);
 
     // Back-EMF grows with speed, so the limit eases off until the full 12 V gets through
     run(motor, 50);
-    assertTrue(telemetry.rotorVelocity.in(RadiansPerSecond) > 0);
-    assertEquals(12.0, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertTrue(telemetry.feedback.rotorVelocity.in(RadiansPerSecond) > 0);
+    assertEquals(12.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
   }
 
   @Test
@@ -229,13 +233,14 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     runOneStep(motor);
     DCMotor gearbox = mechanism.gearbox();
     // At rest, a motor's driving power V²/R can't pass 10 A from the 12 V supply
-    assertEquals(Math.sqrt(10.0 * 12.0 * gearbox.R), telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(
+        Math.sqrt(10.0 * 12.0 * gearbox.R), telemetry.output.appliedVoltage.in(Volts), 1e-9);
 
     // Pushing against the motion regenerates, which the supply limit leaves alone
     run(motor, 100);
     motor.setControl(new OpenLoopRequest.VoltageOutput(Volts.of(-0.1)));
     runOneStep(motor);
-    assertEquals(-0.1, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(-0.1, telemetry.output.appliedVoltage.in(Volts), 1e-9);
   }
 
   @Test
@@ -244,11 +249,11 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     motor.setControl(new OpenLoopRequest.VoltageOutput(Volts.of(12.0)));
     motor.updateCurrentLimits(new CurrentLimits(Amps.of(1000), Amps.of(20)));
     runOneStep(motor);
-    assertEquals(20.0 * mechanism.gearbox().R, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(20.0 * mechanism.gearbox().R, telemetry.output.appliedVoltage.in(Volts), 1e-9);
 
     motor.updateCurrentLimits(new CurrentLimits((Current) null, null));
     runOneStep(motor);
-    assertEquals(12.0, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(12.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
   }
 
   @Test
@@ -259,8 +264,8 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    assertEquals(5.0, telemetry.appliedVoltage.in(Volts), 1e-9);
-    assertTrue(telemetry.focActive);
+    assertEquals(5.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
+    assertTrue(telemetry.controlState.focActive);
   }
 
   @Test
@@ -271,8 +276,8 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    assertEquals(0.0, telemetry.appliedVoltage.in(Volts));
-    assertEquals(0.0, telemetry.dutyCycle);
+    assertEquals(0.0, telemetry.output.appliedVoltage.in(Volts));
+    assertEquals(0.0, telemetry.output.dutyCycle);
   }
 
   @Test
@@ -282,7 +287,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    assertEquals(12.0, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(12.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
   }
 
   @Test
@@ -291,14 +296,14 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     motor.setControl(new OpenLoopRequest.CurrentOutput(Amps.of(5.0)));
 
     runOneStep(motor);
-    double stalled = telemetry.appliedVoltage.in(Volts);
+    double stalled = telemetry.output.appliedVoltage.in(Volts);
     run(motor, 20);
 
     DCMotor gearbox = mechanism.gearbox();
     assertEquals(5.0 * gearbox.R, stalled, 1e-6);
-    assertTrue(telemetry.appliedVoltage.in(Volts) > stalled);
-    assertEquals(MotorControlMode.CURRENT_OUTPUT, telemetry.controlMode);
-    assertTrue(telemetry.focActive);
+    assertTrue(telemetry.output.appliedVoltage.in(Volts) > stalled);
+    assertEquals(MotorControlMode.CURRENT_OUTPUT, telemetry.controlState.controlMode);
+    assertTrue(telemetry.controlState.focActive);
   }
 
   @Test
@@ -312,16 +317,16 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     motor.setControl(new PositionRequest.PositionVoltage(Rotations.of(1.0)));
 
     runOneStep(motor);
-    assertEquals(8.0, telemetry.closedLoopProportionalOutput, 1e-9);
-    assertEquals(1.0, telemetry.closedLoopPositionError.in(Rotations), 1e-9);
+    assertEquals(8.0, telemetry.closedLoop.closedLoopProportionalOutput, 1e-9);
+    assertEquals(1.0, telemetry.closedLoop.closedLoopPositionError.in(Rotations), 1e-9);
     run(motor, 300);
 
-    assertEquals(1.0, telemetry.position.in(Rotations), 0.02);
-    assertEquals(1.0, telemetry.closedLoopPositionReference.in(Rotations), 1e-9);
-    assertEquals(0.0, telemetry.closedLoopVelocityReference.in(RotationsPerSecond));
-    assertEquals(MotorControlMode.POSITION_VOLTAGE, telemetry.controlMode);
-    assertFalse(telemetry.profileRunning);
-    assertEquals(GainSlot.ZERO, telemetry.gainSlot);
+    assertEquals(1.0, telemetry.feedback.position.in(Rotations), 0.02);
+    assertEquals(1.0, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 1e-9);
+    assertEquals(0.0, telemetry.closedLoop.closedLoopVelocityReference.in(RotationsPerSecond));
+    assertEquals(MotorControlMode.POSITION_VOLTAGE, telemetry.controlState.controlMode);
+    assertFalse(telemetry.closedLoop.profileRunning);
+    assertEquals(GainSlot.ZERO, telemetry.controlState.gainSlot);
   }
 
   @Test
@@ -336,8 +341,8 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 100);
 
-    assertEquals(1.0, telemetry.position.in(Rotations), 0.01);
-    assertEquals(0.0, telemetry.velocity.in(RotationsPerSecond), 0.01);
+    assertEquals(1.0, telemetry.feedback.position.in(Rotations), 0.01);
+    assertEquals(0.0, telemetry.feedback.velocity.in(RotationsPerSecond), 0.01);
   }
 
   @Test
@@ -361,8 +366,8 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     runOneStep(motor);
 
-    assertEquals(8.0, telemetry.closedLoopProportionalOutput, 1e-9);
-    assertEquals(2.0 * 1.5, telemetry.closedLoopFeedforward, 1e-9);
+    assertEquals(8.0, telemetry.closedLoop.closedLoopProportionalOutput, 1e-9);
+    assertEquals(2.0 * 1.5, telemetry.closedLoop.closedLoopFeedforward, 1e-9);
   }
 
   @Test
@@ -380,9 +385,10 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    assertEquals(0.1 + 2.0 * 1.5 + 0.3 + 0.25, telemetry.closedLoopFeedforward, 1e-9);
-    assertEquals(1.5, telemetry.closedLoopPositionReferenceSlope.in(RotationsPerSecond), 1e-9);
-    assertEquals(GainSlot.ONE, telemetry.gainSlot);
+    assertEquals(0.1 + 2.0 * 1.5 + 0.3 + 0.25, telemetry.closedLoop.closedLoopFeedforward, 1e-9);
+    assertEquals(
+        1.5, telemetry.closedLoop.closedLoopPositionReferenceSlope.in(RotationsPerSecond), 1e-9);
+    assertEquals(GainSlot.ONE, telemetry.controlState.gainSlot);
   }
 
   @Test
@@ -398,7 +404,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    assertEquals(Math.cos(Math.PI / 2), telemetry.closedLoopFeedforward, 1e-3);
+    assertEquals(Math.cos(Math.PI / 2), telemetry.closedLoop.closedLoopFeedforward, 1e-3);
   }
 
   @Test
@@ -418,18 +424,18 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     motor.setControl(new PositionRequest.ProfiledPositionVoltage(Rotations.of(1.0)));
 
     run(motor, 1);
-    assertTrue(telemetry.profileRunning);
-    assertFalse(telemetry.profileAtTarget);
-    assertTrue(telemetry.closedLoopPositionReference.in(Rotations) < 0.01);
-    assertTrue(telemetry.closedLoopPositionReferenceSlope.in(RotationsPerSecond) > 0);
+    assertTrue(telemetry.closedLoop.profileRunning);
+    assertFalse(telemetry.closedLoop.profileAtTarget);
+    assertTrue(telemetry.closedLoop.closedLoopPositionReference.in(Rotations) < 0.01);
+    assertTrue(telemetry.closedLoop.closedLoopPositionReferenceSlope.in(RotationsPerSecond) > 0);
 
     // Re-sending the same request continues the profile instead of restarting it.
     motor.setControl(new PositionRequest.ProfiledPositionVoltage(Rotations.of(1.0)));
     run(motor, loopsFor(2.0));
 
-    assertTrue(telemetry.profileAtTarget);
-    assertEquals(1.0, telemetry.closedLoopPositionReference.in(Rotations), 1e-9);
-    assertEquals(MotorControlMode.PROFILED_POSITION_VOLTAGE, telemetry.controlMode);
+    assertTrue(telemetry.closedLoop.profileAtTarget);
+    assertEquals(1.0, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 1e-9);
+    assertEquals(MotorControlMode.PROFILED_POSITION_VOLTAGE, telemetry.controlState.controlMode);
   }
 
   @Test
@@ -438,13 +444,13 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     motor.setControl(new PositionRequest.ProfiledPositionVoltage(Rotations.of(2.0)));
     run(motor, 1);
-    assertEquals(2.0, telemetry.closedLoopPositionReference.in(Rotations), 1e-9);
-    assertTrue(telemetry.profileAtTarget);
+    assertEquals(2.0, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 1e-9);
+    assertTrue(telemetry.closedLoop.profileAtTarget);
 
     motor.setControl(new PositionRequest.ExponentialProfiledPositionVoltage(Rotations.of(3.0)));
     run(motor, 1);
-    assertEquals(3.0, telemetry.closedLoopPositionReference.in(Rotations), 1e-9);
-    assertTrue(telemetry.profileRunning);
+    assertEquals(3.0, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 1e-9);
+    assertTrue(telemetry.closedLoop.profileRunning);
   }
 
   @Test
@@ -464,9 +470,10 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    double reference = telemetry.closedLoopPositionReference.in(Rotations);
+    double reference = telemetry.closedLoop.closedLoopPositionReference.in(Rotations);
     assertTrue(reference > 0 && reference < 10.0);
-    assertEquals(MotorControlMode.EXPONENTIAL_PROFILED_POSITION_VOLTAGE, telemetry.controlMode);
+    assertEquals(
+        MotorControlMode.EXPONENTIAL_PROFILED_POSITION_VOLTAGE, telemetry.controlState.controlMode);
   }
 
   @Test
@@ -482,9 +489,9 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     run(motor, 1);
     assertEquals(
         2.0 * GompeiLib.getLoopPeriod(),
-        telemetry.closedLoopPositionReferenceSlope.in(RotationsPerSecond),
+        telemetry.closedLoop.closedLoopPositionReferenceSlope.in(RotationsPerSecond),
         1e-6);
-    assertEquals(MotorControlMode.PROFILED_POSITION_VOLTAGE, telemetry.controlMode);
+    assertEquals(MotorControlMode.PROFILED_POSITION_VOLTAGE, telemetry.controlState.controlMode);
 
     motor.setControl(
         new PositionRequest.DynamicExponentialProfiledPositionVoltage(
@@ -493,9 +500,10 @@ public class MotorIOSimTest extends GompeiLibTestBase {
             VoltsPerRotationPerSecond.ofNative(0.5),
             VoltsPerRotationPerSecondSquared.ofNative(0.1)));
     run(motor, 1);
-    double reference = telemetry.closedLoopPositionReference.in(Rotations);
+    double reference = telemetry.closedLoop.closedLoopPositionReference.in(Rotations);
     assertTrue(reference > 0 && reference < 10.0);
-    assertEquals(MotorControlMode.EXPONENTIAL_PROFILED_POSITION_VOLTAGE, telemetry.controlMode);
+    assertEquals(
+        MotorControlMode.EXPONENTIAL_PROFILED_POSITION_VOLTAGE, telemetry.controlState.controlMode);
   }
 
   @Test
@@ -511,10 +519,11 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 200);
 
-    assertEquals(5.0, telemetry.velocity.in(RotationsPerSecond), 0.1);
-    assertEquals(5.0, telemetry.closedLoopVelocityReference.in(RotationsPerSecond), 1e-9);
-    assertEquals(0.0, telemetry.closedLoopPositionReference.in(Rotations));
-    assertEquals(MotorControlMode.VELOCITY_VOLTAGE, telemetry.controlMode);
+    assertEquals(5.0, telemetry.feedback.velocity.in(RotationsPerSecond), 0.1);
+    assertEquals(
+        5.0, telemetry.closedLoop.closedLoopVelocityReference.in(RotationsPerSecond), 1e-9);
+    assertEquals(0.0, telemetry.closedLoop.closedLoopPositionReference.in(Rotations));
+    assertEquals(MotorControlMode.VELOCITY_VOLTAGE, telemetry.controlState.controlMode);
   }
 
   @Test
@@ -532,16 +541,19 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     run(motor, 1);
     assertEquals(
         10.0 * GompeiLib.getLoopPeriod(),
-        telemetry.closedLoopVelocityReference.in(RotationsPerSecond),
+        telemetry.closedLoop.closedLoopVelocityReference.in(RotationsPerSecond),
         1e-9);
     assertEquals(
-        10.0, telemetry.closedLoopVelocityReferenceSlope.in(RotationsPerSecondPerSecond), 1e-9);
-    assertTrue(telemetry.profileRunning);
-    assertFalse(telemetry.profileAtTarget);
+        10.0,
+        telemetry.closedLoop.closedLoopVelocityReferenceSlope.in(RotationsPerSecondPerSecond),
+        1e-9);
+    assertTrue(telemetry.closedLoop.profileRunning);
+    assertFalse(telemetry.closedLoop.profileAtTarget);
 
     run(motor, loopsFor(0.2));
-    assertTrue(telemetry.profileAtTarget);
-    assertEquals(0.0, telemetry.closedLoopVelocityReferenceSlope.in(RotationsPerSecondPerSecond));
+    assertTrue(telemetry.closedLoop.profileAtTarget);
+    assertEquals(
+        0.0, telemetry.closedLoop.closedLoopVelocityReferenceSlope.in(RotationsPerSecondPerSecond));
   }
 
   @Test
@@ -563,7 +575,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     assertEquals(
         5.0 * GompeiLib.getLoopPeriod(),
-        telemetry.closedLoopVelocityReference.in(RotationsPerSecond),
+        telemetry.closedLoop.closedLoopVelocityReference.in(RotationsPerSecond),
         1e-9);
   }
 
@@ -574,9 +586,11 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    assertEquals(3.0, telemetry.closedLoopVelocityReference.in(RotationsPerSecond), 1e-9);
-    assertTrue(telemetry.profileAtTarget);
-    assertEquals(0.0, telemetry.closedLoopVelocityReferenceSlope.in(RotationsPerSecondPerSecond));
+    assertEquals(
+        3.0, telemetry.closedLoop.closedLoopVelocityReference.in(RotationsPerSecond), 1e-9);
+    assertTrue(telemetry.closedLoop.profileAtTarget);
+    assertEquals(
+        0.0, telemetry.closedLoop.closedLoopVelocityReferenceSlope.in(RotationsPerSecondPerSecond));
   }
 
   @Test
@@ -592,11 +606,11 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     MotorRequest slotZero = new PositionRequest.PositionVoltage(Rotations.of(100.0));
     motor.setControl(slotZero);
     run(motor, 5);
-    double accumulated = telemetry.closedLoopIntegratedOutput;
+    double accumulated = telemetry.closedLoop.closedLoopIntegratedOutput;
 
     motor.setControl(slotZero);
     run(motor, 1);
-    assertTrue(telemetry.closedLoopIntegratedOutput > accumulated);
+    assertTrue(telemetry.closedLoop.closedLoopIntegratedOutput > accumulated);
 
     motor.setControl(
         new PositionRequest.PositionVoltage(
@@ -607,7 +621,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
             GainSlot.ONE,
             RequestOptions.DEFAULT));
     run(motor, 1);
-    assertTrue(telemetry.closedLoopIntegratedOutput < accumulated);
+    assertTrue(telemetry.closedLoop.closedLoopIntegratedOutput < accumulated);
   }
 
   @Test
@@ -621,22 +635,22 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     MotorRequest plain = new VelocityRequest.VelocityVoltage(RotationsPerSecond.of(100.0));
     motor.setControl(plain);
     run(motor, 5);
-    double accumulated = telemetry.closedLoopIntegratedOutput;
+    double accumulated = telemetry.closedLoop.closedLoopIntegratedOutput;
 
     motor.setControl(plain);
     run(motor, 1);
-    assertTrue(telemetry.closedLoopIntegratedOutput > accumulated);
+    assertTrue(telemetry.closedLoop.closedLoopIntegratedOutput > accumulated);
 
     // A profiled velocity loop is a different loop, so the integral restarts.
     motor.setControl(new VelocityRequest.ProfiledVelocityVoltage(RotationsPerSecond.of(100.0)));
     run(motor, 1);
-    assertTrue(telemetry.closedLoopIntegratedOutput < accumulated);
+    assertTrue(telemetry.closedLoop.closedLoopIntegratedOutput < accumulated);
 
     // Switching from velocity to position is also a different loop.
     motor.setControl(new PositionRequest.PositionVoltage(Rotations.of(100.0)));
     motor.setControl(plain);
     run(motor, 1);
-    assertTrue(telemetry.closedLoopIntegratedOutput < accumulated);
+    assertTrue(telemetry.closedLoop.closedLoopIntegratedOutput < accumulated);
   }
 
   @Test
@@ -655,11 +669,11 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     motor.setControl(new PositionRequest.ProfiledPositionVoltage(Rotations.of(2.0)));
     run(motor, 1);
-    assertEquals(2.0, telemetry.closedLoopPositionReference.in(Rotations), 1e-9);
+    assertEquals(2.0, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 1e-9);
 
     motor.setControl(new PositionRequest.ExponentialProfiledPositionVoltage(Rotations.of(3.0)));
     run(motor, 1);
-    assertEquals(3.0, telemetry.closedLoopPositionReference.in(Rotations), 1e-9);
+    assertEquals(3.0, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 1e-9);
   }
 
   @Test
@@ -678,9 +692,9 @@ public class MotorIOSimTest extends GompeiLibTestBase {
         SlotConfig.position(TestGains.position(3.0, 0, 0, 0, 0, 0, 1.0), GravityType.COSINE),
         GainSlot.ZERO);
     runOneStep(motor);
-    assertEquals(3.0, telemetry.closedLoopProportionalOutput, 1e-9);
+    assertEquals(3.0, telemetry.closedLoop.closedLoopProportionalOutput, 1e-9);
     // The gravity type travels with the slot's gains.
-    assertEquals(1.0, telemetry.closedLoopFeedforward, 1e-3);
+    assertEquals(1.0, telemetry.closedLoop.closedLoopFeedforward, 1e-3);
 
     motor.updateGains(SlotConfig.position(TestGains.positionKP(2.0)), GainSlot.TWO);
     motor.setControl(
@@ -692,7 +706,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
             GainSlot.TWO,
             RequestOptions.DEFAULT));
     run(motor, 1);
-    assertTrue(telemetry.closedLoopProportionalOutput > 0);
+    assertTrue(telemetry.closedLoop.closedLoopProportionalOutput > 0);
   }
 
   @Test
@@ -702,8 +716,8 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     motor.setPosition(Rotations.of(10.0));
     run(motor, 1);
 
-    assertEquals(10.0, telemetry.position.in(Rotations), 1e-9);
-    assertEquals(50.0, telemetry.rotorPosition.in(Rotations), 1e-9);
+    assertEquals(10.0, telemetry.feedback.position.in(Rotations), 1e-9);
+    assertEquals(50.0, telemetry.feedback.rotorPosition.in(Rotations), 1e-9);
   }
 
   @Test
@@ -718,21 +732,23 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     leader.setControl(new OpenLoopRequest.VoltageOutput(Volts.of(6.0)));
 
     leader.updateInputs(telemetry);
-    MotorTelemetryAutoLogged alignedTelemetry = new MotorTelemetryAutoLogged();
-    MotorTelemetryAutoLogged opposedTelemetry = new MotorTelemetryAutoLogged();
-    MotorTelemetryAutoLogged strictTelemetry = new MotorTelemetryAutoLogged();
+    MotorTelemetry alignedTelemetry = new MotorTelemetry();
+    MotorTelemetry opposedTelemetry = new MotorTelemetry();
+    MotorTelemetry strictTelemetry = new MotorTelemetry();
     aligned.updateInputs(alignedTelemetry);
     opposed.updateInputs(opposedTelemetry);
     strict.updateInputs(strictTelemetry);
 
-    assertEquals(6.0, alignedTelemetry.appliedVoltage.in(Volts), 1e-9);
-    assertEquals(-6.0, opposedTelemetry.appliedVoltage.in(Volts), 1e-9);
-    assertEquals(6.0, strictTelemetry.appliedVoltage.in(Volts), 1e-9);
-    assertEquals(MotorControlMode.FOLLOWER, alignedTelemetry.controlMode);
-    assertEquals(telemetry.position, alignedTelemetry.position);
+    assertEquals(6.0, alignedTelemetry.output.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(-6.0, opposedTelemetry.output.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(6.0, strictTelemetry.output.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(MotorControlMode.FOLLOWER, alignedTelemetry.controlState.controlMode);
+    assertEquals(telemetry.feedback.position, alignedTelemetry.feedback.position);
     // Current is split between the four motors on the mechanism.
     assertEquals(
-        mechanism.currentDraw().in(Amps) / 4, alignedTelemetry.outputCurrent.in(Amps), 1e-9);
+        mechanism.currentDraw().in(Amps) / 4,
+        alignedTelemetry.current.outputCurrent.in(Amps),
+        1e-9);
   }
 
   @Test
@@ -742,7 +758,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(motor, 1);
 
-    assertEquals(0.0, telemetry.appliedVoltage.in(Volts));
+    assertEquals(0.0, telemetry.output.appliedVoltage.in(Volts));
   }
 
   @Test
@@ -753,8 +769,8 @@ public class MotorIOSimTest extends GompeiLibTestBase {
 
     run(passenger, 20);
 
-    assertEquals(12.0, telemetry.appliedVoltage.in(Volts), 1e-9);
-    assertEquals(0.0, telemetry.velocity.in(RotationsPerSecond), 1e-9);
+    assertEquals(12.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(0.0, telemetry.feedback.velocity.in(RotationsPerSecond), 1e-9);
   }
 
   @Test
@@ -769,7 +785,10 @@ public class MotorIOSimTest extends GompeiLibTestBase {
       MotorIOSim motor = motor(config().build());
       motor.setControl((MotorRequest) IOTestSupport.sampleRecord(type));
       motor.updateInputs(telemetry);
-      assertEquals(expectedMode(type.getSimpleName()), telemetry.controlMode, type.getSimpleName());
+      assertEquals(
+          expectedMode(type.getSimpleName()),
+          telemetry.controlState.controlMode,
+          type.getSimpleName());
     }
   }
 
@@ -801,19 +820,19 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     motor.setControl(
         new OpenLoopRequest.VoltageOutput(Volts.of(6.0), false, RequestOptions.DEFAULT));
     run(motor, 1);
-    assertEquals(0.0, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(0.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
     motor.setControl(
         new OpenLoopRequest.VoltageOutput(Volts.of(-6.0), false, RequestOptions.DEFAULT));
     run(motor, 1);
-    assertEquals(-6.0, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(-6.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
 
     motor.setPosition(Rotations.of(-2.0));
     run(motor, 1);
-    assertEquals(0.0, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(0.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
     motor.setControl(
         new OpenLoopRequest.VoltageOutput(Volts.of(6.0), false, RequestOptions.DEFAULT));
     run(motor, 1);
-    assertEquals(6.0, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(6.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
   }
 
   @Test
@@ -828,8 +847,8 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     motor.setControl(new PositionRequest.PositionVoltage(Rotations.of(0.9)));
     run(motor, 1);
 
-    assertEquals(-0.1, telemetry.closedLoopPositionReference.in(Rotations), 1e-6);
-    assertTrue(telemetry.appliedVoltage.in(Volts) < 0.0);
+    assertEquals(-0.1, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 1e-6);
+    assertTrue(telemetry.output.appliedVoltage.in(Volts) < 0.0);
   }
 
   @Test
@@ -842,8 +861,8 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     motor.setControl(new PositionRequest.ProfiledPositionVoltage(Rotations.of(10.0)));
     run(motor, 1);
 
-    assertTrue(telemetry.profileRunning);
-    assertTrue(telemetry.closedLoopPositionReference.in(Rotations) < 0.1);
+    assertTrue(telemetry.closedLoop.profileRunning);
+    assertTrue(telemetry.closedLoop.closedLoopPositionReference.in(Rotations) < 0.1);
   }
 
   @Test
@@ -855,7 +874,7 @@ public class MotorIOSimTest extends GompeiLibTestBase {
                 .build());
     limited.setControl(new OpenLoopRequest.CurrentOutput(Amps.of(40.0)));
     run(limited, 1);
-    assertEquals(0.0, telemetry.appliedVoltage.in(Volts), 1e-9);
+    assertEquals(0.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
   }
 
   @Test
@@ -867,18 +886,18 @@ public class MotorIOSimTest extends GompeiLibTestBase {
             new OpenLoopRequest.VoltageOutput(Volts.of(1.0)),
             new OpenLoopRequest.VoltageOutput(Volts.of(0.0))));
     run(motor, 1);
-    assertEquals(MotorControlMode.VOLTAGE_OUTPUT, telemetry.controlMode);
+    assertEquals(MotorControlMode.VOLTAGE_OUTPUT, telemetry.controlState.controlMode);
 
     motor.setControl(new FollowerRequest.DifferentialFollow(2, MotorAlignment.ALIGNED));
     run(motor, 1);
-    assertEquals(MotorControlMode.FOLLOWER, telemetry.controlMode);
+    assertEquals(MotorControlMode.FOLLOWER, telemetry.controlState.controlMode);
 
     motor.setControl(new FollowerRequest.DifferentialFollow(2, MotorAlignment.OPPOSED));
     run(motor, 1);
-    assertEquals(MotorControlMode.FOLLOWER, telemetry.controlMode);
+    assertEquals(MotorControlMode.FOLLOWER, telemetry.controlState.controlMode);
 
     motor.setControl(new FollowerRequest.DifferentialStrictFollow(2));
     run(motor, 1);
-    assertEquals(MotorControlMode.FOLLOWER, telemetry.controlMode);
+    assertEquals(MotorControlMode.FOLLOWER, telemetry.controlState.controlMode);
   }
 }

@@ -8,6 +8,8 @@ import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.control.Setpoint;
 import edu.wpi.team190.gompeilib.io.motor.outputs.Feedforward;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
+import edu.wpi.team190.gompeilib.io.motor.outputs.ProfileMode;
+import edu.wpi.team190.gompeilib.io.motor.outputs.RequestOptions;
 import edu.wpi.team190.gompeilib.robot.common.core.MechanismTestSupport.TestMechanism;
 import edu.wpi.team190.gompeilib.robot.common.core.MechanismTestSupport.TestMotors;
 import org.junit.jupiter.api.AfterEach;
@@ -96,7 +98,7 @@ public class DifferentialControllableTest extends GompeiLibTestBase {
     mechanism.setDifferentialOutputType(OutputType.CURRENT);
     assertEquals(OutputType.CURRENT, mechanism.getDifferentialOutputType());
 
-    motors.read(t -> t.position = Radians.of(5.0));
+    motors.read(t -> t.feedback.position = Radians.of(5.0));
     assertTrue(mechanism.atAverageGoal());
     assertFalse(mechanism.atDifferenceGoal());
     assertFalse(mechanism.atDifferentialGoals());
@@ -104,5 +106,18 @@ public class DifferentialControllableTest extends GompeiLibTestBase {
     Command wait = mechanism.waitUntilAtDifferentialGoals();
     wait.initialize();
     assertFalse(wait.isFinished());
+  }
+
+  @Test
+  public void testDelegatesProfileModeAndOptions() {
+    mechanism.setDifferentialProfileMode(ProfileMode.UNPROFILED);
+    assertEquals(ProfileMode.UNPROFILED, mechanism.getDifferentialProfileMode());
+    mechanism.setDifferentialProfileMode(ProfileMode.PROFILED);
+    assertEquals(ProfileMode.PROFILED, mechanism.getDifferentialProfileMode());
+
+    RequestOptions options =
+        new RequestOptions(true, false, false, false, false, false, Hertz.of(50.0));
+    mechanism.setDifferentialOptions(options);
+    assertEquals(options, mechanism.getDifferentialOptions());
   }
 }

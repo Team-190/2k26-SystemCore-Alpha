@@ -98,4 +98,22 @@ public class GenericHoodTest extends GompeiLibTestBase {
     assertSame(homing, hood.homing().getConfig());
     assertNotNull(hood.home());
   }
+
+  @Test
+  public void testPeriodicRunsTheCore() {
+    GenericHood hood =
+        hood(
+            new CurrentHoming.Config<>(
+                CurrentHoming.Output.volts(Volts.of(-1)),
+                Amps.of(40),
+                Milliamps.of(500),
+                Degrees.of(0)));
+
+    MotorIO motor = factory.create(null);
+    clearInvocations(motor);
+
+    hood.periodic();
+
+    verify(motor).updateInputs(any());
+  }
 }

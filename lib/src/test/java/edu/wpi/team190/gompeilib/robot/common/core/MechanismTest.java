@@ -52,7 +52,7 @@ public class MechanismTest extends GompeiLibTestBase {
   public void testPassesHardwareCapabilitiesToTheMotors() {
     assertSame(motors.group, mechanism.motors());
 
-    motors.read(t -> t.connected = true);
+    motors.read(t -> t.status.connected = true);
     assertTrue(mechanism.isConnected());
 
     mechanism.clearStickyFaults();
@@ -69,7 +69,7 @@ public class MechanismTest extends GompeiLibTestBase {
 
   @Test
   public void testReportsTorqueCurrents() {
-    motors.read(t -> t.torqueCurrent = Amps.of(12));
+    motors.read(t -> t.output.torqueCurrent = Amps.of(12));
     assertEquals(Amps.of(12), mechanism.getTorqueCurrent());
     assertEquals(List.of(Amps.of(12)), mechanism.getTorqueCurrents());
   }

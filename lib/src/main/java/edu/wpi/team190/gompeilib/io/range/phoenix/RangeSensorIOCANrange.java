@@ -102,6 +102,7 @@ public class RangeSensorIOCANrange implements RangeSensorIO {
     telemetry.fovRangeX = fovRangeX.getValue();
     telemetry.fovRangeY = fovRangeY.getValue();
     telemetry.supplyVoltage = supplyVoltage.getValue();
+    faults.update();
     telemetry.faults = faults.faults();
     telemetry.stickyFaults = faults.stickyFaults();
   }

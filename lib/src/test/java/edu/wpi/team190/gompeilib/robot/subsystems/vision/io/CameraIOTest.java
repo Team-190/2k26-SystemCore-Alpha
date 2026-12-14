@@ -56,14 +56,12 @@ public class CameraIOTest {
     assertEquals(0.0, defaultEst.tagSpan());
     assertEquals(0.0, defaultEst.avgTagDist());
     assertEquals(0.0, defaultEst.avgTagArea());
-    assertEquals(0, defaultEst.rawFiducials().length);
     assertFalse(defaultEst.isMegaTag2());
 
     // Custom constructor
     Pose2d pose = new Pose2d();
-    CameraIO.RawFiducial[] fids = new CameraIO.RawFiducial[] {new CameraIO.RawFiducial()};
     CameraIO.PoseEstimate customEst =
-        new CameraIO.PoseEstimate(pose, 1.23, 4.56, 1, 2.0, 3.0, 4.0, fids, true);
+        new CameraIO.PoseEstimate(pose, 1.23, 4.56, 1, 2.0, 3.0, 4.0, true);
 
     assertEquals(pose, customEst.pose());
     assertEquals(1.23, customEst.timestampSeconds());
@@ -72,7 +70,6 @@ public class CameraIOTest {
     assertEquals(2.0, customEst.tagSpan());
     assertEquals(3.0, customEst.avgTagDist());
     assertEquals(4.0, customEst.avgTagArea());
-    assertSame(fids, customEst.rawFiducials());
     assertTrue(customEst.isMegaTag2());
 
     // com.limelightvision.PoseEstimate constructor
@@ -81,7 +78,8 @@ public class CameraIOTest {
     emptyLlEst.rawFiducials = null;
     CameraIO.PoseEstimate emptyConverted = new CameraIO.PoseEstimate(emptyLlEst);
     assertEquals(Pose2d.ZERO, emptyConverted.pose());
-    assertEquals(0, emptyConverted.rawFiducials().length);
+    assertEquals(0, CameraIO.RawFiducial.of(emptyLlEst).length);
+    assertEquals(0, CameraIO.RawFiducial.of(null).length);
 
     FiducialTarget rawFid = new FiducialTarget();
     rawFid.fiducialId = 1;
@@ -112,8 +110,9 @@ public class CameraIOTest {
     assertEquals(30.0, llConverted.tagSpan());
     assertEquals(40.0, llConverted.avgTagDist());
     assertEquals(50.0, llConverted.avgTagArea());
-    assertEquals(1, llConverted.rawFiducials().length);
-    assertEquals(1, llConverted.rawFiducials()[0].id());
+    CameraIO.RawFiducial[] llFiducials = CameraIO.RawFiducial.of(llEst);
+    assertEquals(1, llFiducials.length);
+    assertEquals(1, llFiducials[0].id());
     assertTrue(llConverted.isMegaTag2());
 
     // Record properties

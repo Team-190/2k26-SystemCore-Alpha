@@ -195,7 +195,7 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
    * @return the velocity
    */
   public Measure<V> getVelocity() {
-    return conversion.fromMotorVelocity(core.getMotors().leader().velocity);
+    return conversion.fromMotorVelocity(core.getMotors().leader().feedback.velocity);
   }
 
   public boolean atGoal() {
@@ -248,8 +248,8 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
           Logger.recordOutputMeasure(topic + "/Velocity/Feedforward", voltage);
       case Feedforward.Amps(var current) ->
           Logger.recordOutputMeasure(topic + "/Velocity/Feedforward", current);
-      case Feedforward.DutyCycle(var dutyCycle) ->
-          Logger.recordOutput(topic + "/Velocity/Feedforward", dutyCycle);
+      case Feedforward.DutyCycle dutyCycle ->
+          Logger.recordOutput(topic + "/Velocity/Feedforward", dutyCycle.dutyCycle());
     }
     Logger.recordOutput(topic + "/Velocity/AtGoal", atGoal());
     Logger.recordOutput(topic + "/Velocity/OutputType", getOutputType().name());

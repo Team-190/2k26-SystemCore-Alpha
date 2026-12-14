@@ -145,17 +145,19 @@ public class SwerveModule {
     MotorTelemetry turnTelemetry = turn.leader();
     int sampleCount =
         Math.min(
-            driveTelemetry.odometryTimestamps.length,
+            driveTelemetry.status.odometryTimestamps.length,
             Math.min(
-                driveTelemetry.odometryPositions.length, turnTelemetry.odometryPositions.length));
+                driveTelemetry.status.odometryPositions.length,
+                turnTelemetry.status.odometryPositions.length));
     odometryTimestamps = new double[sampleCount];
     odometryPositions = new SwerveModulePosition[sampleCount];
     for (int i = 0; i < sampleCount; i++) {
-      odometryTimestamps[i] = driveTelemetry.odometryTimestamps[i];
-      double positionMeters = driveTelemetry.odometryPositions[i].in(Radians) * wheelRadiusMeters();
+      odometryTimestamps[i] = driveTelemetry.status.odometryTimestamps[i];
+      double positionMeters =
+          driveTelemetry.status.odometryPositions[i].in(Radians) * wheelRadiusMeters();
       odometryPositions[i] =
           new SwerveModulePosition(
-              positionMeters, new Rotation2d(turnTelemetry.odometryPositions[i]));
+              positionMeters, new Rotation2d(turnTelemetry.status.odometryPositions[i]));
     }
 
     // Update alerts
@@ -235,39 +237,33 @@ public class SwerveModule {
   }
 
   /** Returns the current turn angle of the module. */
-  @Trace
   public Rotation2d getAngle() {
-    return new Rotation2d(turn.leader().position);
+    return new Rotation2d(turn.leader().feedback.position);
   }
 
   /** Returns the current drive position of the module in meters. */
-  @Trace
   public double getPositionMeters() {
-    return drive.leader().position.in(Radians) * wheelRadiusMeters();
+    return drive.leader().feedback.position.in(Radians) * wheelRadiusMeters();
   }
 
   /** Returns the current drive velocity of the module in meters per second. */
-  @Trace
   public double getVelocityMetersPerSec() {
-    return drive.leader().velocity.in(RadiansPerSecond) * wheelRadiusMeters();
+    return drive.leader().feedback.velocity.in(RadiansPerSecond) * wheelRadiusMeters();
   }
 
   /** Returns the module position (turn angle and drive position). */
-  @Trace
   public SwerveModulePosition getPosition() {
     return new SwerveModulePosition(getPositionMeters(), getAngle());
   }
 
   /** Returns the module state (turn angle and drive velocity). */
-  @Trace
   public SwerveModuleVelocity getState() {
     return new SwerveModuleVelocity(getVelocityMetersPerSec(), getAngle());
   }
 
   /** Returns the module position in radians. */
-  @Trace
   public double getWheelRadiusCharacterizationPosition() {
-    return drive.leader().position.in(Radians);
+    return drive.leader().feedback.position.in(Radians);
   }
 
   /**

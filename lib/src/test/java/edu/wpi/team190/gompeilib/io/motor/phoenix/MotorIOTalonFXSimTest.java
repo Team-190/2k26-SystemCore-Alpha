@@ -38,6 +38,7 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularAcceleration;
 import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Frequency;
 
 public class MotorIOTalonFXSimTest extends GompeiLibTestBase {
   private static final double GEAR_RATIO = 4.0;
@@ -92,7 +93,10 @@ public class MotorIOTalonFXSimTest extends GompeiLibTestBase {
         MockedStatic<BaseStatusSignal> _ = mockStatic(BaseStatusSignal.class);
         MockedStatic<PhoenixUtil> phoenix = mockStatic(PhoenixUtil.class, CALLS_REAL_METHODS)) {
       phoenix
-          .when(() -> PhoenixUtil.registerSignals(any(), any(BaseStatusSignal[].class)))
+          .when(
+              () ->
+                  PhoenixUtil.registerSignals(
+                      any(), any(Frequency.class), any(BaseStatusSignal[].class)))
           .thenAnswer(invocation -> null);
       body.run(talons);
     }

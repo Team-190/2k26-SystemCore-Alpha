@@ -205,15 +205,15 @@ public final class CharacterizationRoutine<U extends Unit> {
    * @return the sample
    */
   public static Sample sample(MotorTelemetry telemetry, OutputType effort) {
-    double motorKV = telemetry.motorKV.baseUnitMagnitude();
+    double motorKV = telemetry.identity.motorKV.baseUnitMagnitude();
     return new Sample(
         effort == OutputType.CURRENT
-            ? telemetry.torqueCurrent.in(Amps)
-            : telemetry.appliedVoltage.in(Volts),
-        telemetry.position.in(Radians),
-        telemetry.velocity.in(RadiansPerSecond),
-        telemetry.acceleration.in(RadiansPerSecondPerSecond),
-        motorKV > 0 ? telemetry.rotorVelocity.in(RadiansPerSecond) / motorKV : Double.NaN);
+            ? telemetry.output.torqueCurrent.in(Amps)
+            : telemetry.output.appliedVoltage.in(Volts),
+        telemetry.feedback.position.in(Radians),
+        telemetry.feedback.velocity.in(RadiansPerSecond),
+        telemetry.feedback.acceleration.in(RadiansPerSecondPerSecond),
+        motorKV > 0 ? telemetry.feedback.rotorVelocity.in(RadiansPerSecond) / motorKV : Double.NaN);
   }
 
   /**

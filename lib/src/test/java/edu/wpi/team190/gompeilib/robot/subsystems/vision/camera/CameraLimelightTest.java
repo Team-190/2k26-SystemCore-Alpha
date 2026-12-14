@@ -120,28 +120,14 @@ public class CameraLimelightTest {
                     new CameraIO.RawFiducial(1, 0.1, 0.2, 0.3, 2.0, 2.0, 0.05);
                 inputs.mt1PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.0, 2.0, new Rotation2d()),
-                        ts,
-                        5.0,
-                        1,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {fid},
-                        false);
+                        new Pose2d(1.0, 2.0, new Rotation2d()), ts, 5.0, 1, 1.0, 2.0, 0.5, false);
+                inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {fid};
 
                 // Setup MT2 Pose Estimate
                 inputs.mt2PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.1, 2.1, new Rotation2d()),
-                        ts,
-                        5.0,
-                        1,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {fid},
-                        true);
+                        new Pose2d(1.1, 2.1, new Rotation2d()), ts, 5.0, 1, 1.0, 2.0, 0.5, true);
+                inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
 
                 // Setup raw fiducials
                 inputs.rawFiducials = new CameraIO.RawFiducial[] {fid};
@@ -219,26 +205,12 @@ public class CameraLimelightTest {
                 staticTimestamp[0] += 0.02;
                 inputs.mt1PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.0, 2.0, new Rotation2d()),
-                        ts,
-                        5.0,
-                        2,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {fid1, fid2},
-                        false);
+                        new Pose2d(1.0, 2.0, new Rotation2d()), ts, 5.0, 2, 1.0, 2.0, 0.5, false);
+                inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {fid1, fid2};
                 inputs.mt2PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.1, 2.1, new Rotation2d()),
-                        ts,
-                        5.0,
-                        0,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {},
-                        true);
+                        new Pose2d(1.1, 2.1, new Rotation2d()), ts, 5.0, 0, 1.0, 2.0, 0.5, true);
+                inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {};
                 inputs.rawFiducials = new CameraIO.RawFiducial[] {fid1, fid2};
                 return null;
               })
@@ -284,15 +256,8 @@ public class CameraLimelightTest {
                 staticTimestamp[0] += 0.02;
                 inputs.mt1PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.0, 2.0, new Rotation2d()),
-                        ts,
-                        5.0,
-                        2,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {ambiguousFid1, ambiguousFid2},
-                        false);
+                        new Pose2d(1.0, 2.0, new Rotation2d()), ts, 5.0, 2, 1.0, 2.0, 0.5, false);
+                inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {ambiguousFid1, ambiguousFid2};
                 inputs.mt2PoseEstimate = new CameraIO.PoseEstimate();
                 inputs.rawFiducials = new CameraIO.RawFiducial[] {};
                 return null;
@@ -417,26 +382,12 @@ public class CameraLimelightTest {
                     new CameraIO.RawFiducial(1, 0.1, 0.2, 0.3, 2.0, 2.0, 0.05);
                 inputs.mt1PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.0, 2.0, new Rotation2d()),
-                        ts,
-                        5.0,
-                        1,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {fid},
-                        false);
+                        new Pose2d(1.0, 2.0, new Rotation2d()), ts, 5.0, 1, 1.0, 2.0, 0.5, false);
+                inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {fid};
                 inputs.mt2PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.1, 2.1, new Rotation2d()),
-                        ts,
-                        5.0,
-                        1,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {fid},
-                        true);
+                        new Pose2d(1.1, 2.1, new Rotation2d()), ts, 5.0, 1, 1.0, 2.0, 0.5, true);
+                inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
                 inputs.rawFiducials = new CameraIO.RawFiducial[] {fid};
                 return null;
               })
@@ -490,26 +441,12 @@ public class CameraLimelightTest {
                 movingTimestamp[0] += 0.02;
                 inputs.mt1PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.0, 2.0, new Rotation2d()),
-                        ts,
-                        5.0,
-                        2,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {fid1, fid2},
-                        false);
+                        new Pose2d(1.0, 2.0, new Rotation2d()), ts, 5.0, 2, 1.0, 2.0, 0.5, false);
+                inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {fid1, fid2};
                 inputs.mt2PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.1, 2.1, new Rotation2d()),
-                        ts,
-                        5.0,
-                        0,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {},
-                        true);
+                        new Pose2d(1.1, 2.1, new Rotation2d()), ts, 5.0, 0, 1.0, 2.0, 0.5, true);
+                inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {};
                 inputs.rawFiducials = new CameraIO.RawFiducial[] {fid1, fid2};
                 return null;
               })
@@ -555,15 +492,8 @@ public class CameraLimelightTest {
                 movingTimestamp[0] += 0.02;
                 inputs.mt1PoseEstimate =
                     new CameraIO.PoseEstimate(
-                        new Pose2d(1.0, 2.0, new Rotation2d()),
-                        ts,
-                        5.0,
-                        2,
-                        1.0,
-                        2.0,
-                        0.5,
-                        new CameraIO.RawFiducial[] {ambiguousFid1, ambiguousFid2},
-                        false);
+                        new Pose2d(1.0, 2.0, new Rotation2d()), ts, 5.0, 2, 1.0, 2.0, 0.5, false);
+                inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {ambiguousFid1, ambiguousFid2};
                 inputs.mt2PoseEstimate = new CameraIO.PoseEstimate();
                 inputs.rawFiducials = new CameraIO.RawFiducial[] {};
                 return null;
@@ -665,15 +595,8 @@ public class CameraLimelightTest {
       CameraIO.RawFiducial fid = new CameraIO.RawFiducial(1, 0.1, 0.2, 0.3, 2.0, 2.0, 0.05);
       inputs.mt2PoseEstimate =
           new CameraIO.PoseEstimate(
-              new Pose2d(1.0, 2.0, new Rotation2d()),
-              15.0,
-              5.0,
-              1,
-              1.0,
-              2.0,
-              0.5,
-              new CameraIO.RawFiducial[] {fid},
-              true);
+              new Pose2d(1.0, 2.0, new Rotation2d()), 15.0, 5.0, 1, 1.0, 2.0, 0.5, true);
+      inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
       inputs.rawFiducials = new CameraIO.RawFiducial[] {fid};
 
       doAnswer(
@@ -702,15 +625,8 @@ public class CameraLimelightTest {
       // Loop 4: New fresh frame at timestamp 15.02 -> accepted!
       inputs.mt2PoseEstimate =
           new CameraIO.PoseEstimate(
-              new Pose2d(1.0, 2.0, new Rotation2d()),
-              15.02,
-              5.0,
-              1,
-              1.0,
-              2.0,
-              0.5,
-              new CameraIO.RawFiducial[] {fid},
-              true);
+              new Pose2d(1.0, 2.0, new Rotation2d()), 15.02, 5.0, 1, 1.0, 2.0, 0.5, true);
+      inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
       camera.periodic();
       assertEquals(1, poseObs.size());
     }
@@ -783,15 +699,8 @@ public class CameraLimelightTest {
       timestamp[0] = 10.0;
       inputs.mt2PoseEstimate =
           new CameraIO.PoseEstimate(
-              new Pose2d(0.0, 0.0, new Rotation2d()),
-              timestamp[0],
-              5.0,
-              1,
-              1.0,
-              2.0,
-              0.5,
-              new CameraIO.RawFiducial[] {fid},
-              true);
+              new Pose2d(0.0, 0.0, new Rotation2d()), timestamp[0], 5.0, 1, 1.0, 2.0, 0.5, true);
+      inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
 
       camera.periodic();
       assertEquals(1, poseObs.size());
@@ -805,15 +714,8 @@ public class CameraLimelightTest {
       timestamp[0] = 10.02;
       inputs.mt2PoseEstimate =
           new CameraIO.PoseEstimate(
-              new Pose2d(0.0, 0.0, new Rotation2d()),
-              timestamp[0],
-              5.0,
-              1,
-              1.0,
-              2.0,
-              0.5,
-              new CameraIO.RawFiducial[] {fid},
-              true);
+              new Pose2d(0.0, 0.0, new Rotation2d()), timestamp[0], 5.0, 1, 1.0, 2.0, 0.5, true);
+      inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
       poseObs.clear();
       camera.periodic();
       assertEquals(0.7, camera.getRealTimeCameraPose().getX(), 1e-4);
@@ -837,16 +739,8 @@ public class CameraLimelightTest {
           trueCam90.transformBy(
               new org.wpilib.math.geometry.Transform2d(Pose2d.ZERO, believedCam).inverse());
       inputs.mt2PoseEstimate =
-          new CameraIO.PoseEstimate(
-              believedRobot90,
-              timestamp[0],
-              5.0,
-              1,
-              1.0,
-              2.0,
-              0.5,
-              new CameraIO.RawFiducial[] {fid},
-              true);
+          new CameraIO.PoseEstimate(believedRobot90, timestamp[0], 5.0, 1, 1.0, 2.0, 0.5, true);
+      inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
 
       poseObs.clear();
       camera.periodic();
@@ -868,16 +762,8 @@ public class CameraLimelightTest {
           trueCam180.transformBy(
               new org.wpilib.math.geometry.Transform2d(Pose2d.ZERO, believedCam).inverse());
       inputs.mt2PoseEstimate =
-          new CameraIO.PoseEstimate(
-              believedRobot180,
-              timestamp[0],
-              5.0,
-              1,
-              1.0,
-              2.0,
-              0.5,
-              new CameraIO.RawFiducial[] {fid},
-              true);
+          new CameraIO.PoseEstimate(believedRobot180, timestamp[0], 5.0, 1, 1.0, 2.0, 0.5, true);
+      inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
 
       poseObs.clear();
       camera.periodic();
@@ -952,15 +838,8 @@ public class CameraLimelightTest {
       CameraIO.RawFiducial goodFid = new CameraIO.RawFiducial(1, 0, 0, 1, 2, 2, 0.05);
       inputs.mt2PoseEstimate =
           new CameraIO.PoseEstimate(
-              new Pose2d(5, 5, new Rotation2d()),
-              timestamp[0],
-              5,
-              1,
-              1,
-              2,
-              0.5,
-              new CameraIO.RawFiducial[] {goodFid},
-              true);
+              new Pose2d(5, 5, new Rotation2d()), timestamp[0], 5, 1, 1, 2, 0.5, true);
+      inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {goodFid};
       inputs.rawFiducials = new CameraIO.RawFiducial[] {goodFid};
 
       poseObs.clear();
@@ -975,15 +854,8 @@ public class CameraLimelightTest {
           new CameraIO.RawFiducial(1, 0, 0, 1, 2, 2, 0.6); // 0.6 > 0.4
       inputs.mt1PoseEstimate =
           new CameraIO.PoseEstimate(
-              new Pose2d(5, 5, new Rotation2d()),
-              timestamp[0],
-              5,
-              1,
-              1,
-              2,
-              0.5,
-              new CameraIO.RawFiducial[] {ambiguousFid},
-              false);
+              new Pose2d(5, 5, new Rotation2d()), timestamp[0], 5, 1, 1, 2, 0.5, false);
+      inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {ambiguousFid};
       inputs.rawFiducials = new CameraIO.RawFiducial[] {ambiguousFid};
 
       poseObs.clear();
@@ -994,15 +866,8 @@ public class CameraLimelightTest {
       timestamp[0] = 3.0;
       inputs.mt1PoseEstimate =
           new CameraIO.PoseEstimate(
-              new Pose2d(20.0, 5, new Rotation2d()),
-              timestamp[0],
-              5,
-              1,
-              1,
-              2,
-              0.5,
-              new CameraIO.RawFiducial[] {goodFid},
-              false);
+              new Pose2d(20.0, 5, new Rotation2d()), timestamp[0], 5, 1, 1, 2, 0.5, false);
+      inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {goodFid};
       poseObs.clear();
       camera.periodic();
       assertTrue(poseObs.isEmpty()); // Rejected because X=20 > 16.5
@@ -1011,15 +876,8 @@ public class CameraLimelightTest {
       timestamp[0] = 4.0;
       inputs.mt1PoseEstimate =
           new CameraIO.PoseEstimate(
-              new Pose2d(5, 5, new Rotation2d()),
-              timestamp[0],
-              5,
-              1,
-              1,
-              12.0,
-              0.5,
-              new CameraIO.RawFiducial[] {goodFid},
-              false);
+              new Pose2d(5, 5, new Rotation2d()), timestamp[0], 5, 1, 1, 12.0, 0.5, false);
+      inputs.mt1RawFiducials = new CameraIO.RawFiducial[] {goodFid};
       poseObs.clear();
       camera.periodic();
       assertTrue(poseObs.isEmpty()); // Rejected because avgTagDist=12.0 > 10.0

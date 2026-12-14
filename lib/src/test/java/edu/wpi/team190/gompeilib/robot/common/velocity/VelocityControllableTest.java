@@ -62,7 +62,7 @@ public class VelocityControllableTest extends GompeiLibTestBase {
     mechanism.setVelocityOutputType(OutputType.CURRENT);
     assertEquals(OutputType.CURRENT, mechanism.getVelocityOutputType());
 
-    motors.read(t -> t.velocity = RadiansPerSecond.of(25));
+    motors.read(t -> t.feedback.velocity = RadiansPerSecond.of(25));
     assertTrue(mechanism.atVelocityGoal());
     assertFalse(mechanism.atVelocityGoal(RadiansPerSecond.of(40)));
     Command wait = mechanism.waitUntilAtVelocityGoal();

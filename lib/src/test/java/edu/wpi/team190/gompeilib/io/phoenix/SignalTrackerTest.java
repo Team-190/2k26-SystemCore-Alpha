@@ -9,11 +9,13 @@ import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.hardware.ParentDevice;
-import edu.wpi.team190.gompeilib.io.base.HardwareFault;
 import edu.wpi.team190.gompeilib.io.base.Signal;
 import edu.wpi.team190.gompeilib.io.base.SignalGroup;
 import edu.wpi.team190.gompeilib.io.base.SignalRates;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.littletonrobotics.junction.Logger;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.wpilib.units.measure.Frequency;
@@ -76,12 +78,11 @@ public class SignalTrackerTest {
         MockedStatic<PhoenixUtil> phoenix = mockStatic(PhoenixUtil.class)) {
       tracker.apply(device, bus);
 
-      signals.verify(() -> BaseStatusSignal.setUpdateFrequencyForAll(50.0, position));
-      signals.verify(() -> BaseStatusSignal.setUpdateFrequencyForAll(4.0, temperature));
-      ArgumentCaptor<BaseStatusSignal[]> registered =
-          ArgumentCaptor.forClass(BaseStatusSignal[].class);
-      phoenix.verify(() -> PhoenixUtil.registerSignals(eq(bus), registered.capture()));
-      assertArrayEquals(new BaseStatusSignal[] {position, temperature}, registered.getValue());
+      signals.verify(() -> BaseStatusSignal.setUpdateFrequencyForAll(Hertz.of(50.0), position));
+      signals.verify(() -> BaseStatusSignal.setUpdateFrequencyForAll(Hertz.of(4.0), temperature));
+      // Each rate is registered separately so it can be refreshed at its own rate.
+      phoenix.verify(() -> PhoenixUtil.registerSignals(bus, Hertz.of(50.0), position));
+      phoenix.verify(() -> PhoenixUtil.registerSignals(bus, Hertz.of(4.0), temperature));
     }
     verify(device).optimizeBusUtilization();
   }
@@ -97,7 +98,7 @@ public class SignalTrackerTest {
         MockedStatic<PhoenixUtil> phoenix = mockStatic(PhoenixUtil.class)) {
       tracker.apply(mock(ParentDevice.class), new CANBus("rio"));
 
-      signals.verify(() -> BaseStatusSignal.setUpdateFrequencyForAll(250.0, position));
+      signals.verify(() -> BaseStatusSignal.setUpdateFrequencyForAll(Hertz.of(250.0), position));
     }
   }
 
@@ -117,11 +118,36 @@ public class SignalTrackerTest {
         MockedStatic<PhoenixUtil> phoenix = mockStatic(PhoenixUtil.class)) {
       tracker.apply(device, bus);
 
-      signals.verify(() -> BaseStatusSignal.setUpdateFrequencyForAll(0.0, temperature));
+      signals.verify(() -> BaseStatusSignal.setUpdateFrequencyForAll(SignalRates.OFF, temperature));
       ArgumentCaptor<BaseStatusSignal[]> registered =
           ArgumentCaptor.forClass(BaseStatusSignal[].class);
-      phoenix.verify(() -> PhoenixUtil.registerSignals(eq(bus), registered.capture()));
+      phoenix.verify(
+          () -> PhoenixUtil.registerSignals(eq(bus), any(Frequency.class), registered.capture()));
       assertArrayEquals(new BaseStatusSignal[] {position}, registered.getValue());
+    }
+  }
+
+  @Test
+  public void testLogsSkippedSignalsOnceOnApply() {
+    SignalTracker<Signals, Groups> tracker =
+        new SignalTracker<>(defaults().withGroup(Groups.DIAGNOSTIC, SignalRates.OFF));
+    ParentDevice device = mock(ParentDevice.class);
+    when(device.getDeviceID()).thenReturn(7);
+    CANBus bus = new CANBus("rio");
+    tracker.track(Signals.POSITION, mock(StatusSignal.class));
+
+    try (MockedStatic<BaseStatusSignal> signals = mockStatic(BaseStatusSignal.class);
+        MockedStatic<PhoenixUtil> phoenix = mockStatic(PhoenixUtil.class);
+        MockedStatic<Logger> logger = mockStatic(Logger.class)) {
+      tracker.apply(device, bus);
+
+      String key = SignalTracker.skippedSignalsKey(device, bus);
+      assertTrue(key.startsWith("SkippedSignals/rio/"));
+      assertTrue(key.endsWith("7"));
+      logger.verify(() -> Logger.recordOutput(key, tracker.skippedSignalNames()));
+      List<String> skipped = Arrays.asList(tracker.skippedSignalNames());
+      assertTrue(skipped.contains(Signals.TEMPERATURE.name()));
+      assertFalse(skipped.contains(Signals.POSITION.name()));
     }
   }
 
@@ -133,7 +159,7 @@ public class SignalTrackerTest {
     FaultSignals<?> faults =
         tracker.trackFaults(
             new FaultSignalsTest.Device(),
-            FaultSignalsTestFaults.class,
+            FaultSignalsTest.TestFault.class,
             Signals.FAULTS,
             Signals.STICKY_FAULTS);
 
@@ -144,20 +170,10 @@ public class SignalTrackerTest {
 
       ArgumentCaptor<BaseStatusSignal[]> registered =
           ArgumentCaptor.forClass(BaseStatusSignal[].class);
-      phoenix.verify(() -> PhoenixUtil.registerSignals(any(), registered.capture()));
+      phoenix.verify(
+          () -> PhoenixUtil.registerSignals(any(), any(Frequency.class), registered.capture()));
       // Only the two live fault signals are refreshed; the sticky ones are off.
       assertEquals(2, registered.getValue().length);
-    }
-  }
-
-  /** The faults {@link FaultSignalsTest.Device} reports. */
-  private enum FaultSignalsTestFaults implements HardwareFault {
-    HARDWARE,
-    FIVE_V_TOO_HIGH;
-
-    @Override
-    public int bit() {
-      return ordinal();
     }
   }
 }

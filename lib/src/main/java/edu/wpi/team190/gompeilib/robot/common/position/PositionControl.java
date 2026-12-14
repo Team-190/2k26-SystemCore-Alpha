@@ -188,7 +188,7 @@ public final class PositionControl<P extends Unit> implements MechanismCore.Cont
    * @return the position
    */
   public Measure<P> getPosition() {
-    return conversion.fromMotorPosition(core.getMotors().leader().position);
+    return conversion.fromMotorPosition(core.getMotors().leader().feedback.position);
   }
 
   /**

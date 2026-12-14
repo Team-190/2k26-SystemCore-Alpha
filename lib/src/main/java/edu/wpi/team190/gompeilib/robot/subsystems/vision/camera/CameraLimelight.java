@@ -186,7 +186,7 @@ public abstract class CameraLimelight extends Camera {
 
     if (mt1Valid && inputs.mt1PoseEstimate.tagCount() == 1) {
       double ambiguity =
-          Arrays.stream(inputs.mt1PoseEstimate.rawFiducials())
+          Arrays.stream(inputs.mt1RawFiducials)
               .mapToDouble(CameraIO.RawFiducial::ambiguity)
               .findFirst()
               .orElse(1.0);
@@ -229,7 +229,7 @@ public abstract class CameraLimelight extends Camera {
       poseObservationList.add(
           new VisionPoseObservation(
               mt2Capture.robotPose(),
-              Arrays.stream(inputs.mt2PoseEstimate.rawFiducials())
+              Arrays.stream(inputs.mt2RawFiducials)
                   .map(CameraIO.RawFiducial::id)
                   .collect(Collectors.toSet()),
               inputs.mt2PoseEstimate.timestampSeconds(),
@@ -249,7 +249,7 @@ public abstract class CameraLimelight extends Camera {
                 && org.wpilib.units.Units.RadiansPerSecond.of(
                         Math.abs(chassisSpeedsSupplier.get().omega))
                     .lte(VisionConstants.THETA_GATE_MAX_ANGULAR_VELOCITY)
-                && Arrays.stream(inputs.mt1PoseEstimate.rawFiducials())
+                && Arrays.stream(inputs.mt1RawFiducials)
                         .mapToDouble(CameraIO.RawFiducial::ambiguity)
                         .average()
                         .orElse(Double.MAX_VALUE)
@@ -269,7 +269,7 @@ public abstract class CameraLimelight extends Camera {
           poseObservationList.add(
               new VisionPoseObservation(
                   mt1Capture.robotPose(),
-                  Arrays.stream(inputs.mt1PoseEstimate.rawFiducials())
+                  Arrays.stream(inputs.mt1RawFiducials)
                       .map(CameraIO.RawFiducial::id)
                       .collect(Collectors.toSet()),
                   inputs.mt1PoseEstimate.timestampSeconds(),
@@ -294,7 +294,7 @@ public abstract class CameraLimelight extends Camera {
               && org.wpilib.units.Units.RadiansPerSecond.of(
                       Math.abs(chassisSpeedsSupplier.get().omega))
                   .lte(VisionConstants.THETA_GATE_MAX_ANGULAR_VELOCITY)
-              && Arrays.stream(inputs.mt1PoseEstimate.rawFiducials())
+              && Arrays.stream(inputs.mt1RawFiducials)
                       .mapToDouble(CameraIO.RawFiducial::ambiguity)
                       .average()
                       .orElse(Double.MAX_VALUE)
@@ -317,7 +317,7 @@ public abstract class CameraLimelight extends Camera {
       poseObservationList.add(
           new VisionPoseObservation(
               mt1Capture.robotPose(),
-              Arrays.stream(inputs.mt1PoseEstimate.rawFiducials())
+              Arrays.stream(inputs.mt1RawFiducials)
                   .map(CameraIO.RawFiducial::id)
                   .collect(Collectors.toSet()),
               inputs.mt1PoseEstimate.timestampSeconds(),

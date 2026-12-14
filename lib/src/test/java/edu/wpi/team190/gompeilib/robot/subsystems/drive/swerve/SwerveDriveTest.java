@@ -186,11 +186,11 @@ public class SwerveDriveTest extends GompeiLibTestBase {
               doAnswer(
                       update -> {
                         MotorTelemetry t = update.getArgument(0);
-                        t.connected = true;
-                        t.position = isDrive ? Radians.of(10.0) : Degrees.of(30.0);
-                        t.velocity = RadiansPerSecond.of(isDrive ? 5.0 : 0.0);
-                        t.odometryTimestamps = new double[] {1.0};
-                        t.odometryPositions = new Angle[] {t.position};
+                        t.status.connected = true;
+                        t.feedback.position = isDrive ? Radians.of(10.0) : Degrees.of(30.0);
+                        t.feedback.velocity = RadiansPerSecond.of(isDrive ? 5.0 : 0.0);
+                        t.status.odometryTimestamps = new double[] {1.0};
+                        t.status.odometryPositions = new Angle[] {t.feedback.position};
                         return null;
                       })
                   .when(motor)
@@ -217,7 +217,7 @@ public class SwerveDriveTest extends GompeiLibTestBase {
               in.yawPosition = Degrees.of(15.0);
               in.yawVelocity = RadiansPerSecond.of(0.5);
               in.odometryTimestamps = new double[] {1.0};
-              in.odometryYawPositions = new Angle[] {Degrees.of(15.0)};
+              in.odometryYawPositions = new Rotation2d[] {Rotation2d.fromDegrees(15.0)};
               return null;
             })
         .when(io)
@@ -422,7 +422,7 @@ public class SwerveDriveTest extends GompeiLibTestBase {
                 in.connected = true;
                 in.yawPosition = Degrees.of(42.0);
                 in.odometryTimestamps = new double[] {};
-                in.odometryYawPositions = new Angle[] {};
+                in.odometryYawPositions = new Rotation2d[] {};
                 return null;
               })
           .when(lowFreqGyroIO)
@@ -458,7 +458,7 @@ public class SwerveDriveTest extends GompeiLibTestBase {
                 in.connected = true;
                 in.yawPosition = Degrees.of(400.0);
                 in.odometryTimestamps = new double[] {};
-                in.odometryYawPositions = new Angle[] {};
+                in.odometryYawPositions = new Rotation2d[] {};
                 return null;
               })
           .when(lowFreqGyroIO)
@@ -517,7 +517,7 @@ public class SwerveDriveTest extends GompeiLibTestBase {
                 GyroTelemetry in = invocation.getArgument(0);
                 in.connected = false;
                 in.odometryTimestamps = new double[] {1.0};
-                in.odometryYawPositions = new Angle[] {Degrees.of(0.0)};
+                in.odometryYawPositions = new Rotation2d[] {Rotation2d.ZERO};
                 return null;
               })
           .when(lowFreqGyroIO)

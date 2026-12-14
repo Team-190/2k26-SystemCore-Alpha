@@ -27,6 +27,8 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.util.*;
+import java.util.function.Predicate;
+import org.littletonrobotics.junction.inputs.LoggableInputs;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.mockito.stubbing.Answer;
@@ -70,7 +72,10 @@ public final class IOTestSupport {
         MockedStatic<BaseStatusSignal> signals = mockStatic(BaseStatusSignal.class);
         MockedStatic<PhoenixUtil> phoenix = mockStatic(PhoenixUtil.class, CALLS_REAL_METHODS)) {
       phoenix
-          .when(() -> PhoenixUtil.registerSignals(any(), any(BaseStatusSignal[].class)))
+          .when(
+              () ->
+                  PhoenixUtil.registerSignals(
+                      any(), any(Frequency.class), any(BaseStatusSignal[].class)))
           .thenAnswer(invocation -> null);
       signals
           .when(() -> BaseStatusSignal.isAllGood(any(BaseStatusSignal[].class)))
@@ -256,7 +261,10 @@ public final class IOTestSupport {
       Object value = field.get(telemetry);
       String where = telemetry.getClass().getSimpleName() + "." + field.getName();
       assertNotNull(value, where);
-      if (isZero(value, where)) {
+      if (value instanceof LoggableInputs group) {
+        // Telemetry split into logged groups: report the group's own fields.
+        atDefault.addAll(fieldsAtDefault(group));
+      } else if (isZero(value, where)) {
         atDefault.add(field.getName());
       }
     }
@@ -287,6 +295,14 @@ public final class IOTestSupport {
    * generic return type. Other methods return Mockito's defaults.
    */
   public static Answer<Object> phoenixSignalAnswer() {
+    return phoenixSignalAnswer(getter -> true);
+  }
+
+  /**
+   * Like {@link #phoenixSignalAnswer()}, but a signal reports new data ({@code hasUpdated()}) only
+   * if {@code hasNewData} accepts the name of the getter that returned it.
+   */
+  public static Answer<Object> phoenixSignalAnswer(Predicate<String> hasNewData) {
     return invocation -> {
       Method method = invocation.getMethod();
       if (!StatusSignal.class.isAssignableFrom(method.getReturnType())) {
@@ -299,6 +315,7 @@ public final class IOTestSupport {
               : (Class<?>) type;
       StatusSignal<?> signal = mock(StatusSignal.class);
       doReturn(phoenixSample(raw, method.getName())).when(signal).getValue();
+      doReturn(hasNewData.test(method.getName())).when(signal).hasUpdated();
       return signal;
     };
   }
@@ -337,11 +354,18 @@ public final class IOTestSupport {
     throw new IllegalArgumentException("No Phoenix6 sample for " + type.getName());
   }
 
-  /** Returns the names of a class's public instance fields. */
+  /**
+   * Returns the names of a class's public instance fields. A field that is itself a logged group
+   * ({@link LoggableInputs}) contributes its own fields instead.
+   */
   public static Set<String> publicFieldNames(Class<?> type) {
     Set<String> names = new TreeSet<>();
     for (Field f : publicFields(type)) {
-      names.add(f.getName());
+      if (LoggableInputs.class.isAssignableFrom(f.getType())) {
+        names.addAll(publicFieldNames(f.getType()));
+      } else {
+        names.add(f.getName());
+      }
     }
     return names;
   }

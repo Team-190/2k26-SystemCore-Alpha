@@ -32,9 +32,9 @@ public class MotionReadableTest extends GompeiLibTestBase {
     TestMechanism mechanism = new TestMechanism(motors);
     motors.read(
         t -> {
-          t.position = Degrees.of(45);
-          t.velocity = RadiansPerSecond.of(3);
-          t.closedLoopPositionReferenceSlope = RadiansPerSecond.of(2);
+          t.feedback.position = Degrees.of(45);
+          t.feedback.velocity = RadiansPerSecond.of(3);
+          t.closedLoop.closedLoopPositionReferenceSlope = RadiansPerSecond.of(2);
         });
 
     assertEquals(45.0, mechanism.getPosition().in(Degrees), 1e-9);

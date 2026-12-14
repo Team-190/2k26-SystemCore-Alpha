@@ -27,9 +27,12 @@ import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
 import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import edu.wpi.team190.gompeilib.io.motor.config.MotionProfileConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
+import edu.wpi.team190.gompeilib.io.motor.config.MotorSignal;
+import edu.wpi.team190.gompeilib.io.motor.config.MotorSignalGroup;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorControlMode;
-import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetryAutoLogged;
+import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
+import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetryTest;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
@@ -43,6 +46,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.Frequency;
 
 public class MotorIOTalonFXTest extends GompeiLibTestBase {
 
@@ -71,15 +75,27 @@ public class MotorIOTalonFXTest extends GompeiLibTestBase {
   /** Runs {@code body} with a mocked TalonFX, batched-signal statics, and signal registration. */
   private static void withMockedTalonFX(
       TalonFXConfigurator configurator, ThrowingConsumer<Mocks> body) throws Exception {
+    withMockedTalonFX(configurator, getter -> true, body);
+  }
+
+  /** Mocks TalonFXs whose signals report new data only for getters {@code hasNewData} accepts. */
+  private static void withMockedTalonFX(
+      TalonFXConfigurator configurator,
+      java.util.function.Predicate<String> hasNewData,
+      ThrowingConsumer<Mocks> body)
+      throws Exception {
     try (MockedConstruction<TalonFX> talons =
             mockConstruction(
                 TalonFX.class,
-                withSettings().defaultAnswer(IOTestSupport.phoenixSignalAnswer()),
+                withSettings().defaultAnswer(IOTestSupport.phoenixSignalAnswer(hasNewData)),
                 (mock, context) -> when(mock.getConfigurator()).thenReturn(configurator));
         MockedStatic<BaseStatusSignal> signals = mockStatic(BaseStatusSignal.class);
         MockedStatic<PhoenixUtil> phoenix = mockStatic(PhoenixUtil.class, CALLS_REAL_METHODS)) {
       phoenix
-          .when(() -> PhoenixUtil.registerSignals(any(), any(BaseStatusSignal[].class)))
+          .when(
+              () ->
+                  PhoenixUtil.registerSignals(
+                      any(), any(Frequency.class), any(BaseStatusSignal[].class)))
           .thenAnswer(invocation -> null);
       signals
           .when(() -> BaseStatusSignal.isAllGood(any(BaseStatusSignal[].class)))
@@ -141,19 +157,22 @@ public class MotorIOTalonFXTest extends GompeiLibTestBase {
               .verify(
                   () ->
                       BaseStatusSignal.setUpdateFrequencyForAll(
-                          eq(100.0), any(BaseStatusSignal[].class)));
+                          eq(Hertz.of(100.0)), any(BaseStatusSignal[].class)));
           mocks
               .signals()
               .verify(
                   () ->
                       BaseStatusSignal.setUpdateFrequencyForAll(
-                          eq(4.0), any(BaseStatusSignal[].class)));
+                          eq(Hertz.of(4.0)), any(BaseStatusSignal[].class)));
           mocks
               .phoenix()
               .verify(
                   () ->
                       PhoenixUtil.registerSignals(
-                          eq(new CANBus("rio")), any(BaseStatusSignal[].class)));
+                          eq(new CANBus("rio")),
+                          any(Frequency.class),
+                          any(BaseStatusSignal[].class)),
+                  atLeastOnce());
         });
   }
 
@@ -162,8 +181,15 @@ public class MotorIOTalonFXTest extends GompeiLibTestBase {
     withMockedTalonFX(
         okConfigurator(),
         mocks -> {
-          MotorIOTalonFX io = new MotorIOTalonFX(config());
-          MotorTelemetryAutoLogged telemetry = new MotorTelemetryAutoLogged();
+          // Every group on, so every signal is read.
+          MotorIOTalonFX io =
+              new MotorIOTalonFX(
+                  config().toBuilder()
+                      .withSignalRates(
+                          MotorSignal.DEFAULT_RATES.withGroup(
+                              MotorSignalGroup.DIFFERENTIAL, Hertz.of(50.0)))
+                      .build());
+          MotorTelemetry telemetry = new MotorTelemetry();
 
           io.updateInputs(telemetry);
 
@@ -183,17 +209,50 @@ public class MotorIOTalonFXTest extends GompeiLibTestBase {
                   "odometryPositions"),
               IOTestSupport.fieldsAtDefault(telemetry));
           assertTrue(io.isConnected());
-          assertEquals(MotorControlMode.POSITION_VOLTAGE, telemetry.controlMode);
-          assertTrue(telemetry.focActive);
-          assertEquals(0.25, telemetry.closedLoopPositionReference.in(Rotations), 1e-9);
-          assertEquals(MotorControlMode.VELOCITY_CURRENT, telemetry.differentialControlMode);
+          assertEquals(MotorControlMode.POSITION_VOLTAGE, telemetry.controlState.controlMode);
+          assertTrue(telemetry.controlState.focActive);
+          assertEquals(0.25, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 1e-9);
           assertEquals(
-              0.25, telemetry.differentialClosedLoopVelocityReference.in(RotationsPerSecond), 1e-9);
-          assertEquals(GainSlot.ONE, telemetry.gainSlot);
-          assertEquals((1L << TalonFXFault.values().length) - 1, telemetry.faults);
-          assertEquals(telemetry.faults, telemetry.stickyFaults);
-          assertTrue(telemetry.forwardLimitSwitchAsserted);
-          assertTrue(telemetry.robotEnabled);
+              MotorControlMode.VELOCITY_CURRENT, telemetry.differential.differentialControlMode);
+          assertEquals(
+              0.25,
+              telemetry.differential.differentialClosedLoopVelocityReference.in(RotationsPerSecond),
+              1e-9);
+          assertEquals(GainSlot.ONE, telemetry.controlState.gainSlot);
+          assertEquals((1L << TalonFXFault.values().length) - 1, telemetry.faults.faults);
+          assertEquals(telemetry.faults.faults, telemetry.faults.stickyFaults);
+          assertTrue(telemetry.limits.forwardLimitSwitchAsserted);
+          assertTrue(telemetry.controlState.robotEnabled);
+        });
+  }
+
+  @Test
+  public void testReadsOnlySignalsWithNewData() throws Exception {
+    // As if the difference axis is off and the current signals weren't refreshed this cycle.
+    withMockedTalonFX(
+        okConfigurator(),
+        getter ->
+            !getter.startsWith("getDifferential")
+                && !getter.equals("getSupplyCurrent")
+                && !getter.equals("getStatorCurrent"),
+        mocks -> {
+          MotorIOTalonFX io = new MotorIOTalonFX(config());
+          MotorTelemetry telemetry = new MotorTelemetry();
+
+          io.updateInputs(telemetry);
+
+          Set<String> atDefault = IOTestSupport.fieldsAtDefault(telemetry);
+          for (String field : MotorTelemetryTest.DIFFERENTIAL_FIELDS) {
+            assertTrue(atDefault.contains(field), field + " was read");
+          }
+          assertTrue(atDefault.contains("supplyCurrent"));
+          assertTrue(atDefault.contains("outputCurrent"));
+          assertFalse(atDefault.contains("position"));
+          assertFalse(atDefault.contains("torqueCurrent"));
+          assertFalse(io.hasNewData(MotorSignalGroup.DIFFERENTIAL));
+          assertFalse(io.hasNewData(MotorSignalGroup.CURRENT));
+          assertTrue(io.hasNewData(MotorSignalGroup.FEEDBACK));
+          assertTrue(io.hasNewData(MotorSignalGroup.FAULTS));
         });
   }
 
@@ -258,12 +317,13 @@ public class MotorIOTalonFXTest extends GompeiLibTestBase {
           when(thread.registerSignal(any(StatusSignal.class))).thenReturn(positions);
 
           MotorIO io = MotorIOTalonFX.factory(thread).create(config());
-          MotorTelemetryAutoLogged telemetry = new MotorTelemetryAutoLogged();
+          MotorTelemetry telemetry = new MotorTelemetry();
           io.updateInputs(telemetry);
 
-          assertArrayEquals(new double[] {1.0, 2.0}, telemetry.odometryTimestamps);
+          assertArrayEquals(new double[] {1.0, 2.0}, telemetry.status.odometryTimestamps);
           assertArrayEquals(
-              new Angle[] {Rotations.of(0.5), Rotations.of(0.75)}, telemetry.odometryPositions);
+              new Angle[] {Rotations.of(0.5), Rotations.of(0.75)},
+              telemetry.status.odometryPositions);
           assertEquals(List.of(3.0), List.copyOf(timestamps));
           assertEquals("TalonFX", MotorIOTalonFX.factory(thread).family());
           assertTrue(MotorIOTalonFX.factory(thread).supportsHardwareFollowing());

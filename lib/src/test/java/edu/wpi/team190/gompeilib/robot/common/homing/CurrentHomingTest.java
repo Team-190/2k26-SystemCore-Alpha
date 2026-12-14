@@ -85,7 +85,7 @@ public class CurrentHomingTest extends GompeiLibTestBase {
     assertTrue(CurrentHoming.OPTIONS.ignoreSoftwareLimits());
     assertFalse(home.isFinished());
 
-    motors.read(t -> t.torqueCurrent = Amps.of(-20.5));
+    motors.read(t -> t.output.torqueCurrent = Amps.of(-20.5));
     assertTrue(homing.atHardStop());
     for (int i = 0; i < 5 && !home.isFinished(); i++) {
       loop(home);
@@ -119,7 +119,7 @@ public class CurrentHomingTest extends GompeiLibTestBase {
             new OpenLoopRequest.CurrentOutput(
                 Amps.of(-8.0), 1.0, Amps.zero(), CurrentHoming.OPTIONS));
 
-    motors.read(t -> t.torqueCurrent = Amps.of(-20.5));
+    motors.read(t -> t.output.torqueCurrent = Amps.of(-20.5));
     for (int i = 0; i < 5 && !home.isFinished(); i++) {
       loop(home);
     }
@@ -182,7 +182,7 @@ public class CurrentHomingTest extends GompeiLibTestBase {
   @Test
   public void testIsNotAtTheStopAwayFromTheThreshold() {
     CurrentHoming<DistanceUnit> homing = homing(config);
-    motors.read(t -> t.torqueCurrent = Amps.of(-5));
+    motors.read(t -> t.output.torqueCurrent = Amps.of(-5));
     assertFalse(homing.atHardStop());
   }
 

@@ -42,7 +42,7 @@ public class CurrentControllableTest extends GompeiLibTestBase {
     mechanism.setCurrentGoal(goal);
     assertSame(goal, mechanism.getCurrentGoal());
 
-    motors.read(t -> t.torqueCurrent = Amps.of(4));
+    motors.read(t -> t.output.torqueCurrent = Amps.of(4));
     assertTrue(mechanism.atCurrentGoal());
     assertFalse(mechanism.atCurrentGoal(Amps.of(9)));
   }

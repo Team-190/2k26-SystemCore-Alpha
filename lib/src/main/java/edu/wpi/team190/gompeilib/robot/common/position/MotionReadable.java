@@ -20,11 +20,11 @@ public interface MotionReadable<P extends Unit, V extends Unit> extends Mechanis
   MechanismConversion<P, V, ?> conversion();
 
   default Measure<P> getPosition() {
-    return conversion().fromMotorPosition(motors().leader().position);
+    return conversion().fromMotorPosition(motors().leader().feedback.position);
   }
 
   default Measure<V> getVelocity() {
-    return conversion().fromMotorVelocity(motors().leader().velocity);
+    return conversion().fromMotorVelocity(motors().leader().feedback.velocity);
   }
 
   /**
@@ -33,6 +33,7 @@ public interface MotionReadable<P extends Unit, V extends Unit> extends Mechanis
    * @return the profiled velocity
    */
   default Measure<V> getVelocitySetpoint() {
-    return conversion().fromMotorVelocity(motors().leader().closedLoopPositionReferenceSlope);
+    return conversion()
+        .fromMotorVelocity(motors().leader().closedLoop.closedLoopPositionReferenceSlope);
   }
 }

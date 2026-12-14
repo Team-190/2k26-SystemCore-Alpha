@@ -9,6 +9,8 @@ import com.ctre.phoenix6.configs.SlotConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.ControlRequest;
 import com.ctre.phoenix6.controls.EmptyControl;
+import com.ctre.phoenix6.controls.NeutralOut;
+import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.core.CoreTalonFX;
 import com.ctre.phoenix6.signals.AppliedRotorPolarityValue;
 import com.ctre.phoenix6.signals.BridgeOutputValue;
@@ -465,16 +467,44 @@ public class TalonFXConversionsTest extends GompeiLibTestBase {
   }
 
   @Test
-  public void shouldWrapReflectiveErrorInDifferentialConversion() {
+  public void testBuildsEveryPhoenixDifferentialCompound() throws ReflectiveOperationException {
+    int compounds = 0;
+    for (Class<?> phoenix :
+        IOTestSupport.controlRequests(
+            CoreTalonFX.class, Set.of(ControlRequest.class, EmptyControl.class))) {
+      if (!phoenix.getSimpleName().startsWith("Diff_")) {
+        continue;
+      }
+      compounds++;
+      Class<?>[] parts = phoenix.getConstructors()[0].getParameterTypes();
+      ControlRequest average = sampleRequest(parts[0]);
+      ControlRequest difference = sampleRequest(parts[1]);
+
+      assertInstanceOf(phoenix, TalonFXConversions.toDifferentialCompound(average, difference));
+      // Every average request rejects a difference Phoenix6 has no compound for.
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> TalonFXConversions.toDifferentialCompound(average, new NeutralOut()));
+    }
+    assertEquals(54, compounds);
+  }
+
+  @Test
+  public void shouldRejectAnAverageRequestWithoutCompounds() {
     assertThrows(
         IllegalArgumentException.class,
-        () ->
-            TalonFXConversions.toDifferentialCompound(
-                "Invalid",
-                "Open",
-                new Object(),
-                new Object(),
-                RequestOptions.DEFAULT_UPDATE_FREQUENCY));
+        () -> TalonFXConversions.toDifferentialCompound(new NeutralOut(), new VoltageOut(0.0)));
+  }
+
+  /** A Phoenix6 request built with sample arguments through its shortest public constructor. */
+  private static ControlRequest sampleRequest(Class<?> type) throws ReflectiveOperationException {
+    java.lang.reflect.Constructor<?> shortest = null;
+    for (java.lang.reflect.Constructor<?> ctor : type.getConstructors()) {
+      if (shortest == null || ctor.getParameterCount() < shortest.getParameterCount()) {
+        shortest = ctor;
+      }
+    }
+    return (ControlRequest) shortest.newInstance(IOTestSupport.sampleArgs(shortest));
   }
 
   /** Phoenix6 request field name to {@code MotorRequest} record component name. */
@@ -536,13 +566,6 @@ public class TalonFXConversionsTest extends GompeiLibTestBase {
       }
     }
     assertEquals(54, compounds);
-  }
-
-  @Test
-  public void shouldRejectRequestWithoutOptions() {
-    assertThrows(
-        IllegalStateException.class,
-        () -> TalonFXConversions.options(new Object(), RequestOptions.DEFAULT));
   }
 
   @Test

@@ -4,6 +4,7 @@ import static org.wpilib.units.Units.Volts;
 
 import edu.wpi.team190.gompeilib.control.Setpoint;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
+import edu.wpi.team190.gompeilib.logging.Trace;
 import edu.wpi.team190.gompeilib.robot.mechanisms.roller.GenericRoller;
 import first.robot.v3_Horse.V3_HorseRobotState;
 import first.robot.v3_Horse.subsystems.rollerfloor.V3_HorseRollerFloorConstants.RollerFloorState;
@@ -52,6 +53,7 @@ public class V3_HorseRollerFloor extends SubsystemBase {
   }
 
   @Override
+  @Trace
   public void periodic() {
     switch (rollerFloorGoal) {
       case RUN:

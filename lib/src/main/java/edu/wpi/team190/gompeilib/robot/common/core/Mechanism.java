@@ -76,7 +76,7 @@ public interface Mechanism {
    * @return the torque current
    */
   default Current getTorqueCurrent() {
-    return motors().leader().torqueCurrent;
+    return motors().leader().output.torqueCurrent;
   }
 
   /**
@@ -85,6 +85,6 @@ public interface Mechanism {
    * @return the torque currents
    */
   default List<Current> getTorqueCurrents() {
-    return motors().telemetry().stream().map((MotorTelemetry t) -> t.torqueCurrent).toList();
+    return motors().telemetry().stream().map((MotorTelemetry t) -> t.output.torqueCurrent).toList();
   }
 }

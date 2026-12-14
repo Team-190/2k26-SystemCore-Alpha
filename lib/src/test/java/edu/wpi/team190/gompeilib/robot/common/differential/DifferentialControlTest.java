@@ -354,4 +354,14 @@ public class DifferentialControlTest extends GompeiLibTestBase {
         NullPointerException.class,
         () -> control.setGoals(new Setpoint<>(Radians.of(0), Radians.of(0.1)), null));
   }
+
+  @Test
+  public void testDifferenceFeedforwardOfTheSameTypeKeepsTheAverageFeedforward() {
+    control.setAverageGoal(Radians.of(2.5), Feedforward.amps(Amps.of(2.0)));
+    control.setDifferenceGoal(Radians.of(1.2), Feedforward.amps(Amps.of(0.5)));
+
+    assertEquals(OutputType.CURRENT, control.getOutputType());
+    assertEquals(Feedforward.amps(Amps.of(2.0)), control.getAverageFeedforward());
+    assertEquals(Feedforward.amps(Amps.of(0.5)), control.getDifferenceFeedforward());
+  }
 }

@@ -181,7 +181,7 @@ public class VelocityControlTest extends GompeiLibTestBase {
   public void testReadsAndComparesVelocity() {
     VelocityControl<AngularVelocityUnit> control =
         control(new Setpoint<>(RadiansPerSecond.of(100), RadiansPerSecond.of(5)));
-    motors.read(t -> t.velocity = RadiansPerSecond.of(95));
+    motors.read(t -> t.feedback.velocity = RadiansPerSecond.of(95));
 
     assertEquals(95.0, control.getVelocity().in(RadiansPerSecond), 1e-9);
     assertTrue(control.atGoal());

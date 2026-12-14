@@ -123,4 +123,18 @@ public class SignalRatesTest {
         IllegalArgumentException.class,
         () -> defaults().withSignal(Signals.POSITION, Hertz.of(-1.0)));
   }
+
+  @Test
+  public void testIsOnAndSkippedSignals() {
+    SignalRates<Signals, Groups> rates =
+        defaults()
+            .withGroup(Groups.THERMAL, SignalRates.OFF)
+            .withSignal(Signals.VELOCITY, SignalRates.OFF);
+
+    assertTrue(rates.isOn(Signals.POSITION));
+    assertFalse(rates.isOn(Signals.VELOCITY));
+    assertFalse(rates.isOn(Signals.TEMPERATURE));
+    assertEquals(java.util.Set.of(Signals.VELOCITY, Signals.TEMPERATURE), rates.skippedSignals());
+    assertEquals(java.util.Set.of(), defaults().skippedSignals());
+  }
 }

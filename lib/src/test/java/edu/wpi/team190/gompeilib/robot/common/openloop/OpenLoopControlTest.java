@@ -61,10 +61,10 @@ public class OpenLoopControlTest extends GompeiLibTestBase {
     verify(motors.motor)
         .setControl(new OpenLoopRequest.VoltageOutput(Volts.of(4), true, RequestOptions.DEFAULT));
 
-    motors.read(t -> t.appliedVoltage = Volts.of(4.3));
+    motors.read(t -> t.output.appliedVoltage = Volts.of(4.3));
     assertTrue(control.atGoal());
     assertEquals(Volts.of(4.3), control.getOutput());
-    motors.read(t -> t.appliedVoltage = Volts.of(4.6));
+    motors.read(t -> t.output.appliedVoltage = Volts.of(4.6));
     assertFalse(control.atGoal());
     assertTrue(control.atGoal(Volts.of(4.5)));
 
@@ -85,7 +85,7 @@ public class OpenLoopControlTest extends GompeiLibTestBase {
     core.periodic();
     verify(motors.motor).setControl(new OpenLoopRequest.CurrentOutput(Amps.of(10)));
 
-    motors.read(t -> t.torqueCurrent = Amps.of(10.4));
+    motors.read(t -> t.output.torqueCurrent = Amps.of(10.4));
     assertTrue(control.atGoal());
     assertFalse(control.atGoal(Amps.of(12)));
     assertEquals(
@@ -106,7 +106,7 @@ public class OpenLoopControlTest extends GompeiLibTestBase {
     core.periodic();
     verify(motors.motor)
         .setControl(new OpenLoopRequest.DutyCycleOutput(0.4, true, RequestOptions.DEFAULT));
-    motors.read(t -> t.dutyCycle = 0.43);
+    motors.read(t -> t.output.dutyCycle = 0.43);
     assertTrue(control.atGoal());
     assertFalse(control.atGoal(Value.of(0.8)));
   }
@@ -115,18 +115,18 @@ public class OpenLoopControlTest extends GompeiLibTestBase {
   public void testUsesAnExplicitTolerance() {
     OpenLoopControl<VoltageUnit> control =
         OpenLoopControl.voltage(core, new Setpoint<>(Volts.of(4), Volts.of(1)), Volts.of(1), true);
-    motors.read(t -> t.appliedVoltage = Volts.of(4.8));
+    motors.read(t -> t.output.appliedVoltage = Volts.of(4.8));
     assertTrue(control.atGoal());
 
     OpenLoopControl<CurrentUnit> current =
         OpenLoopControl.current(core, new Setpoint<>(Amps.of(5), Amps.of(1)), Amps.of(0.1));
-    motors.read(t -> t.torqueCurrent = Amps.of(5.3));
+    motors.read(t -> t.output.torqueCurrent = Amps.of(5.3));
     assertFalse(current.atGoal());
 
     OpenLoopControl<DimensionlessUnit> dutyCycle =
         OpenLoopControl.dutyCycle(
             core, new Setpoint<>(Value.of(0.5), Value.of(0.1)), Value.of(0.2), true);
-    motors.read(t -> t.dutyCycle = 0.65);
+    motors.read(t -> t.output.dutyCycle = 0.65);
     assertTrue(dutyCycle.atGoal());
   }
 

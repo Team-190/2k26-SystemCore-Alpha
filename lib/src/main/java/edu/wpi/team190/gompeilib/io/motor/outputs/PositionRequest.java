@@ -511,12 +511,15 @@ public sealed interface PositionRequest extends ClosedLoopRequest {
             case UNPROFILED -> new PositionCurrent(position, zero, ff, slot, options);
             case EXPONENTIAL -> new ExponentialProfiledPositionCurrent(position, ff, slot, options);
           };
-      case Feedforward.DutyCycle(double ff) ->
+      case Feedforward.DutyCycle dutyCycle ->
           switch (mode) {
-            case PROFILED -> new ProfiledPositionDutyCycle(position, ff, foc, slot, options);
-            case UNPROFILED -> new PositionDutyCycle(position, zero, ff, foc, slot, options);
+            case PROFILED ->
+                new ProfiledPositionDutyCycle(position, dutyCycle.dutyCycle(), foc, slot, options);
+            case UNPROFILED ->
+                new PositionDutyCycle(position, zero, dutyCycle.dutyCycle(), foc, slot, options);
             case EXPONENTIAL ->
-                new ExponentialProfiledPositionDutyCycle(position, ff, foc, slot, options);
+                new ExponentialProfiledPositionDutyCycle(
+                    position, dutyCycle.dutyCycle(), foc, slot, options);
           };
     };
   }

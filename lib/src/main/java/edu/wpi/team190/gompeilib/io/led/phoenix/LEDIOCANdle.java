@@ -76,6 +76,7 @@ public class LEDIOCANdle implements LEDIO {
     telemetry.deviceTemperature = deviceTemperature.getValue();
     telemetry.supplyModulation = supplyModulation.getValue();
     telemetry.maxSimultaneousAnimations = maxSimultaneousAnimations.getValue();
+    faults.update();
     telemetry.faults = faults.faults();
     telemetry.stickyFaults = faults.stickyFaults();
   }

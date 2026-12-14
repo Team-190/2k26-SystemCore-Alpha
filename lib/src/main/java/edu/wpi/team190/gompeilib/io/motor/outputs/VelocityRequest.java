@@ -247,10 +247,12 @@ public sealed interface VelocityRequest extends ClosedLoopRequest {
           profiled
               ? new ProfiledVelocityCurrent(velocity, acceleration, ff, slot, options)
               : new VelocityCurrent(velocity, acceleration, ff, slot, options);
-      case Feedforward.DutyCycle(double ff) ->
+      case Feedforward.DutyCycle dutyCycle ->
           profiled
-              ? new ProfiledVelocityDutyCycle(velocity, acceleration, ff, foc, slot, options)
-              : new VelocityDutyCycle(velocity, acceleration, ff, foc, slot, options);
+              ? new ProfiledVelocityDutyCycle(
+                  velocity, acceleration, dutyCycle.dutyCycle(), foc, slot, options)
+              : new VelocityDutyCycle(
+                  velocity, acceleration, dutyCycle.dutyCycle(), foc, slot, options);
     };
   }
 }

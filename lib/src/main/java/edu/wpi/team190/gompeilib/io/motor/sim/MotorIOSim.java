@@ -432,51 +432,53 @@ public class MotorIOSim implements MotorIO {
     double motorCurrent = mechanism.currentDraw().in(Amps) / mechanism.motorCount();
     double dutyCycle = battery == 0 ? 0.0 : appliedVolts / battery;
 
-    telemetry.connected = true;
-    telemetry.position = position;
-    telemetry.velocity = mechanism.velocity();
-    telemetry.acceleration = mechanism.acceleration();
-    telemetry.rotorPosition = position.times(gearRatio);
-    telemetry.rotorVelocity = mechanism.velocity().times(gearRatio);
-    telemetry.rotorAcceleration = mechanism.acceleration().times(gearRatio);
-    telemetry.appliedVoltage = Volts.of(appliedVolts);
-    telemetry.supplyVoltage = Volts.of(battery);
-    telemetry.dutyCycle = dutyCycle;
-    telemetry.outputCurrent = Amps.of(motorCurrent);
-    telemetry.torqueCurrent = Amps.of(motorCurrent);
-    telemetry.supplyCurrent = Amps.of(Math.abs(motorCurrent * dutyCycle));
-    telemetry.rotorPolarity =
+    telemetry.status.connected = true;
+    telemetry.feedback.position = position;
+    telemetry.feedback.velocity = mechanism.velocity();
+    telemetry.feedback.acceleration = mechanism.acceleration();
+    telemetry.feedback.rotorPosition = position.times(gearRatio);
+    telemetry.feedback.rotorVelocity = mechanism.velocity().times(gearRatio);
+    telemetry.feedback.rotorAcceleration = mechanism.acceleration().times(gearRatio);
+    telemetry.output.appliedVoltage = Volts.of(appliedVolts);
+    telemetry.output.supplyVoltage = Volts.of(battery);
+    telemetry.output.dutyCycle = dutyCycle;
+    telemetry.current.outputCurrent = Amps.of(motorCurrent);
+    telemetry.output.torqueCurrent = Amps.of(motorCurrent);
+    telemetry.current.supplyCurrent = Amps.of(Math.abs(motorCurrent * dutyCycle));
+    telemetry.identity.rotorPolarity =
         config.direction == MotorDirection.CLOCKWISE_POSITIVE
             ? RotorPolarity.CLOCKWISE_POSITIVE
             : RotorPolarity.COUNTER_CLOCKWISE_POSITIVE;
-    telemetry.motorKT = NewtonMetersPerAmp.ofNative(gearbox.Kt);
-    telemetry.motorKV = RadiansPerSecondPerVolt.ofNative(gearbox.Kv);
-    telemetry.motorStallCurrent = Amps.of(gearbox.stallCurrent / mechanism.motorCount());
-    telemetry.robotEnabled = enabled;
-    telemetry.deviceEnabled = enabled;
-    telemetry.controlMode = enabled ? mode : MotorControlMode.DISABLED;
-    telemetry.focActive = enabled && foc;
-    telemetry.gainSlot = command.slot();
+    telemetry.identity.motorKT = NewtonMetersPerAmp.ofNative(gearbox.Kt);
+    telemetry.identity.motorKV = RadiansPerSecondPerVolt.ofNative(gearbox.Kv);
+    telemetry.identity.motorStallCurrent = Amps.of(gearbox.stallCurrent / mechanism.motorCount());
+    telemetry.controlState.robotEnabled = enabled;
+    telemetry.controlState.deviceEnabled = enabled;
+    telemetry.controlState.controlMode = enabled ? mode : MotorControlMode.DISABLED;
+    telemetry.controlState.focActive = enabled && foc;
+    telemetry.controlState.gainSlot = command.slot();
 
     boolean positionLoop = command instanceof Command.Position;
     boolean velocityLoop = command instanceof Command.Velocity;
-    telemetry.closedLoopPositionReference = Rotations.of(positionLoop ? reference : 0.0);
-    telemetry.closedLoopPositionReferenceSlope =
+    telemetry.closedLoop.closedLoopPositionReference = Rotations.of(positionLoop ? reference : 0.0);
+    telemetry.closedLoop.closedLoopPositionReferenceSlope =
         RotationsPerSecond.of(positionLoop ? referenceSlope : 0.0);
-    telemetry.closedLoopPositionError = Rotations.of(positionLoop ? error : 0.0);
-    telemetry.closedLoopVelocityReference = RotationsPerSecond.of(velocityLoop ? reference : 0.0);
-    telemetry.closedLoopVelocityReferenceSlope =
+    telemetry.closedLoop.closedLoopPositionError = Rotations.of(positionLoop ? error : 0.0);
+    telemetry.closedLoop.closedLoopVelocityReference =
+        RotationsPerSecond.of(velocityLoop ? reference : 0.0);
+    telemetry.closedLoop.closedLoopVelocityReferenceSlope =
         RotationsPerSecondPerSecond.of(velocityLoop ? referenceSlope : 0.0);
-    telemetry.closedLoopVelocityError = RotationsPerSecond.of(velocityLoop ? error : 0.0);
-    telemetry.closedLoopProportionalOutput = proportional;
-    telemetry.closedLoopIntegratedOutput = integrated;
-    telemetry.closedLoopDerivativeOutput = derivative;
-    telemetry.closedLoopFeedforward = feedforward;
-    telemetry.closedLoopOutput = output;
-    telemetry.profileRunning = profileRunning;
-    telemetry.profileAtTarget = profileAtTarget;
-    telemetry.odometryTimestamps = new double[] {RobotController.getTime() / 1e6};
-    telemetry.odometryPositions = new Angle[] {position};
+    telemetry.closedLoop.closedLoopVelocityError =
+        RotationsPerSecond.of(velocityLoop ? error : 0.0);
+    telemetry.closedLoop.closedLoopProportionalOutput = proportional;
+    telemetry.closedLoop.closedLoopIntegratedOutput = integrated;
+    telemetry.closedLoop.closedLoopDerivativeOutput = derivative;
+    telemetry.closedLoop.closedLoopFeedforward = feedforward;
+    telemetry.closedLoop.closedLoopOutput = output;
+    telemetry.closedLoop.profileRunning = profileRunning;
+    telemetry.closedLoop.profileAtTarget = profileAtTarget;
+    telemetry.status.odometryTimestamps = new double[] {RobotController.getTime() / 1e6};
+    telemetry.status.odometryPositions = new Angle[] {position};
   }
 
   private Command translate(MotorRequest request) {

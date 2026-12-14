@@ -489,13 +489,13 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
 
     motors.read(
         t -> {
-          t.appliedVoltage = Volts.of(4);
-          t.torqueCurrent = Amps.of(12);
-          t.position = Radians.of(1);
-          t.velocity = RadiansPerSecond.of(2);
-          t.acceleration = RadiansPerSecondPerSecond.of(3);
-          t.rotorVelocity = RadiansPerSecond.of(20);
-          t.motorKV = RadiansPerSecondPerVolt.ofNative(40);
+          t.output.appliedVoltage = Volts.of(4);
+          t.output.torqueCurrent = Amps.of(12);
+          t.feedback.position = Radians.of(1);
+          t.feedback.velocity = RadiansPerSecond.of(2);
+          t.feedback.acceleration = RadiansPerSecondPerSecond.of(3);
+          t.feedback.rotorVelocity = RadiansPerSecond.of(20);
+          t.identity.motorKV = RadiansPerSecondPerVolt.ofNative(40);
         });
     assertEquals(new Sample(4, 1, 2, 3, 0.5), target.sample(OutputType.VOLTAGE));
     assertEquals(12, target.sample(OutputType.CURRENT).effort());
@@ -504,7 +504,7 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
   @Test
   public void testSampleLeavesBackEmfUnknownWithoutAMotorModel() {
     MotorTelemetry telemetry = new MotorTelemetry();
-    telemetry.velocity = RadiansPerSecond.of(2);
+    telemetry.feedback.velocity = RadiansPerSecond.of(2);
     assertTrue(
         Double.isNaN(CharacterizationRoutine.sample(telemetry, OutputType.VOLTAGE).backEmf()));
   }

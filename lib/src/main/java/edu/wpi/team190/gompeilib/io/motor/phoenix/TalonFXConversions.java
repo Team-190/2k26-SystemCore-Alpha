@@ -430,80 +430,585 @@ public final class TalonFXConversions {
   }
 
   static ControlRequest toDifferentialControlRequest(Differential request) {
-    ControlRequest avgRequest = toControlRequest(request.average());
-    ControlRequest diffRequest = toControlRequest(request.difference());
-    String diffCategory =
-        switch (request.difference()) {
-          case OpenLoopRequest _ -> "Open";
-          case PositionRequest _ -> "Position";
-          case VelocityRequest _ -> "Velocity";
-        };
-    return toDifferentialCompound(
-        avgRequest.getClass().getSimpleName(),
-        diffCategory,
-        avgRequest,
-        diffRequest,
-        request.updateFrequency());
-  }
-
-  static ControlRequest toDifferentialCompound(
-      String avgSimpleName,
-      String diffCategory,
-      Object avgRequest,
-      Object diffRequest,
-      org.wpilib.units.measure.Frequency updateFrequency) {
-    String className =
-        "com.ctre.phoenix6.controls.compound.Diff_" + avgSimpleName + "_" + diffCategory;
-    try {
-      Class<?> compoundClass = Class.forName(className);
-      java.lang.reflect.Constructor<?> constructor =
-          compoundClass.getConstructor(avgRequest.getClass(), diffRequest.getClass());
-      ControlRequest compound = (ControlRequest) constructor.newInstance(avgRequest, diffRequest);
-      return compound.withUpdateFreqHz(updateFrequency);
-    } catch (ReflectiveOperationException e) {
-      throw new IllegalArgumentException(
-          "Failed to construct Phoenix differential request " + className, e);
-    }
+    ControlRequest average = toControlRequest(request.average());
+    ControlRequest difference = toControlRequest(request.difference());
+    return toDifferentialCompound(average, difference).withUpdateFreqHz(request.updateFrequency());
   }
 
   /**
-   * Applies the shared options to a request, whichever neutral override it supports.
+   * Builds the Phoenix6 compound request for an average request and a difference request.
    *
-   * @param request a Phoenix6 request
-   * @param options the options
-   * @return the request
-   * @throws IllegalStateException if the request lacks one of the options
+   * @param average the average axis's request
+   * @param difference the difference axis's request
+   * @return the compound request
+   * @throws IllegalArgumentException if Phoenix6 has no compound request for the pair
    */
-  static ControlRequest options(Object request, RequestOptions options) {
-    try {
-      Class<?> type = request.getClass();
-      String override =
-          hasMethod(type, "withOverrideCoastDurNeutral")
-              ? "withOverrideCoastDurNeutral"
-              : "withOverrideBrakeDurNeutral";
-      type.getMethod(override, boolean.class).invoke(request, options.overrideNeutralMode());
-      type.getMethod("withLimitForwardMotion", boolean.class)
-          .invoke(request, options.limitForwardMotion());
-      type.getMethod("withLimitReverseMotion", boolean.class)
-          .invoke(request, options.limitReverseMotion());
-      type.getMethod("withIgnoreHardwareLimits", boolean.class)
-          .invoke(request, options.ignoreHardwareLimits());
-      type.getMethod("withIgnoreSoftwareLimits", boolean.class)
-          .invoke(request, options.ignoreSoftwareLimits());
-      type.getMethod("withUseTimesync", boolean.class).invoke(request, options.useTimesync());
-      return ((ControlRequest) request).withUpdateFreqHz(options.updateFrequency());
-    } catch (ReflectiveOperationException e) {
-      throw new IllegalStateException(request.getClass().getSimpleName() + " lacks an option", e);
-    }
+  static ControlRequest toDifferentialCompound(ControlRequest average, ControlRequest difference) {
+    return switch (average) {
+      case com.ctre.phoenix6.controls.DutyCycleOut a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.DutyCycleOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_DutyCycleOut_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_DutyCycleOut_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_DutyCycleOut_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicDutyCycle a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.DutyCycleOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicDutyCycle_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicDutyCycle_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicDutyCycle_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicExpoDutyCycle a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.DutyCycleOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicExpoDutyCycle_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicExpoDutyCycle_Position(
+                    a, d);
+            case com.ctre.phoenix6.controls.VelocityDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicExpoDutyCycle_Velocity(
+                    a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicExpoTorqueCurrentFOC a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.TorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicExpoTorqueCurrentFOC_Open(
+                    a, d);
+            case com.ctre.phoenix6.controls.PositionTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound
+                    .Diff_MotionMagicExpoTorqueCurrentFOC_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound
+                    .Diff_MotionMagicExpoTorqueCurrentFOC_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicExpoVoltage a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.VoltageOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicExpoVoltage_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicExpoVoltage_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicExpoVoltage_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicTorqueCurrentFOC a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.TorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicTorqueCurrentFOC_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicTorqueCurrentFOC_Position(
+                    a, d);
+            case com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicTorqueCurrentFOC_Velocity(
+                    a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicVelocityDutyCycle a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.DutyCycleOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVelocityDutyCycle_Open(
+                    a, d);
+            case com.ctre.phoenix6.controls.PositionDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVelocityDutyCycle_Position(
+                    a, d);
+            case com.ctre.phoenix6.controls.VelocityDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVelocityDutyCycle_Velocity(
+                    a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicVelocityTorqueCurrentFOC a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.TorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound
+                    .Diff_MotionMagicVelocityTorqueCurrentFOC_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound
+                    .Diff_MotionMagicVelocityTorqueCurrentFOC_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound
+                    .Diff_MotionMagicVelocityTorqueCurrentFOC_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicVelocityVoltage a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.VoltageOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVelocityVoltage_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVelocityVoltage_Position(
+                    a, d);
+            case com.ctre.phoenix6.controls.VelocityVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVelocityVoltage_Velocity(
+                    a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.MotionMagicVoltage a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.VoltageOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVoltage_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVoltage_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_MotionMagicVoltage_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.PositionDutyCycle a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.DutyCycleOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionDutyCycle_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionDutyCycle_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionDutyCycle_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.PositionTorqueCurrentFOC a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.TorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionTorqueCurrentFOC_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionTorqueCurrentFOC_Position(
+                    a, d);
+            case com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionTorqueCurrentFOC_Velocity(
+                    a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.PositionVoltage a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.VoltageOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionVoltage_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionVoltage_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_PositionVoltage_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.TorqueCurrentFOC a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.TorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_TorqueCurrentFOC_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_TorqueCurrentFOC_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_TorqueCurrentFOC_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.VelocityDutyCycle a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.DutyCycleOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityDutyCycle_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityDutyCycle_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityDutyCycle d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityDutyCycle_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.TorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityTorqueCurrentFOC_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityTorqueCurrentFOC_Position(
+                    a, d);
+            case com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityTorqueCurrentFOC_Velocity(
+                    a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.VelocityVoltage a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.VoltageOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityVoltage_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityVoltage_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VelocityVoltage_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      case com.ctre.phoenix6.controls.VoltageOut a ->
+          switch (difference) {
+            case com.ctre.phoenix6.controls.VoltageOut d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VoltageOut_Open(a, d);
+            case com.ctre.phoenix6.controls.PositionVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VoltageOut_Position(a, d);
+            case com.ctre.phoenix6.controls.VelocityVoltage d ->
+                new com.ctre.phoenix6.controls.compound.Diff_VoltageOut_Velocity(a, d);
+            default -> throw noCompound(average, difference);
+          };
+      default -> throw noCompound(average, difference);
+    };
   }
 
-  private static boolean hasMethod(Class<?> type, String name) {
-    try {
-      type.getMethod(name, boolean.class);
-      return true;
-    } catch (NoSuchMethodException e) {
-      return false;
-    }
+  private static IllegalArgumentException noCompound(
+      ControlRequest average, ControlRequest difference) {
+    return new IllegalArgumentException(
+        "Phoenix6 has no differential request for "
+            + average.getClass().getSimpleName()
+            + " with a "
+            + difference.getClass().getSimpleName()
+            + " difference");
+  }
+
+  // Each Phoenix6 request has the same option setters but no shared interface, so every request
+  // type gets its own overload. No reflection: setControl runs every cycle for every motor.
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.DutyCycleOut}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.DutyCycleOut request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link com.ctre.phoenix6.controls.DynamicMotionMagicDutyCycle}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.DynamicMotionMagicDutyCycle request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link
+   * com.ctre.phoenix6.controls.DynamicMotionMagicExpoDutyCycle}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.DynamicMotionMagicExpoDutyCycle request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link
+   * com.ctre.phoenix6.controls.DynamicMotionMagicExpoTorqueCurrentFOC}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.DynamicMotionMagicExpoTorqueCurrentFOC request,
+      RequestOptions options) {
+    return request
+        .withOverrideCoastDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link
+   * com.ctre.phoenix6.controls.DynamicMotionMagicExpoVoltage}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.DynamicMotionMagicExpoVoltage request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link
+   * com.ctre.phoenix6.controls.DynamicMotionMagicTorqueCurrentFOC}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.DynamicMotionMagicTorqueCurrentFOC request,
+      RequestOptions options) {
+    return request
+        .withOverrideCoastDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link com.ctre.phoenix6.controls.DynamicMotionMagicVoltage}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.DynamicMotionMagicVoltage request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.MotionMagicDutyCycle}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicDutyCycle request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link com.ctre.phoenix6.controls.MotionMagicExpoDutyCycle}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicExpoDutyCycle request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link
+   * com.ctre.phoenix6.controls.MotionMagicExpoTorqueCurrentFOC}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicExpoTorqueCurrentFOC request, RequestOptions options) {
+    return request
+        .withOverrideCoastDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.MotionMagicExpoVoltage}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicExpoVoltage request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link com.ctre.phoenix6.controls.MotionMagicTorqueCurrentFOC}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicTorqueCurrentFOC request, RequestOptions options) {
+    return request
+        .withOverrideCoastDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link
+   * com.ctre.phoenix6.controls.MotionMagicVelocityDutyCycle}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicVelocityDutyCycle request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link
+   * com.ctre.phoenix6.controls.MotionMagicVelocityTorqueCurrentFOC}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicVelocityTorqueCurrentFOC request,
+      RequestOptions options) {
+    return request
+        .withOverrideCoastDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link com.ctre.phoenix6.controls.MotionMagicVelocityVoltage}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicVelocityVoltage request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.MotionMagicVoltage}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.MotionMagicVoltage request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.PositionDutyCycle}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.PositionDutyCycle request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link com.ctre.phoenix6.controls.PositionTorqueCurrentFOC}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.PositionTorqueCurrentFOC request, RequestOptions options) {
+    return request
+        .withOverrideCoastDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.PositionVoltage}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.PositionVoltage request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.TorqueCurrentFOC}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.TorqueCurrentFOC request, RequestOptions options) {
+    return request
+        .withOverrideCoastDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.VelocityDutyCycle}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.VelocityDutyCycle request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /**
+   * Applies the shared options to a {@link com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC}.
+   */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.VelocityTorqueCurrentFOC request, RequestOptions options) {
+    return request
+        .withOverrideCoastDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.VelocityVoltage}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.VelocityVoltage request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
+  }
+
+  /** Applies the shared options to a {@link com.ctre.phoenix6.controls.VoltageOut}. */
+  static ControlRequest options(
+      com.ctre.phoenix6.controls.VoltageOut request, RequestOptions options) {
+    return request
+        .withOverrideBrakeDurNeutral(options.overrideNeutralMode())
+        .withLimitForwardMotion(options.limitForwardMotion())
+        .withLimitReverseMotion(options.limitReverseMotion())
+        .withIgnoreHardwareLimits(options.ignoreHardwareLimits())
+        .withIgnoreSoftwareLimits(options.ignoreSoftwareLimits())
+        .withUseTimesync(options.useTimesync())
+        .withUpdateFreqHz(options.updateFrequency());
   }
 
   /**
