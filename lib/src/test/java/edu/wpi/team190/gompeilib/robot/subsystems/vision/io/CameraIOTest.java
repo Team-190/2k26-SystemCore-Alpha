@@ -2,11 +2,17 @@ package edu.wpi.team190.gompeilib.robot.subsystems.vision.io;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.limelightvision.FiducialTarget;
+import com.limelightvision.Limelight;
 import com.limelightvision.PoseEstimateType;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.msgpack.jackson.dataformat.MessagePackFactory;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation2d;
 
 public class CameraIOTest {
 
@@ -46,7 +52,7 @@ public class CameraIOTest {
   }
 
   @Test
-  public void testPoseEstimateRecord() {
+  public void testPoseEstimateRecord() throws Exception {
     // Default constructor
     CameraIO.PoseEstimate defaultEst = new CameraIO.PoseEstimate();
     assertEquals(Pose2d.ZERO, defaultEst.pose());
@@ -74,37 +80,33 @@ public class CameraIOTest {
 
     // com.limelightvision.PoseEstimate constructor
     com.limelightvision.PoseEstimate emptyLlEst = new com.limelightvision.PoseEstimate();
-    emptyLlEst.pose = null;
-    emptyLlEst.rawFiducials = null;
     CameraIO.PoseEstimate emptyConverted = new CameraIO.PoseEstimate(emptyLlEst);
     assertEquals(Pose2d.ZERO, emptyConverted.pose());
     assertEquals(0, CameraIO.RawFiducial.of(emptyLlEst).length);
     assertEquals(0, CameraIO.RawFiducial.of(null).length);
 
-    FiducialTarget rawFid = new FiducialTarget();
-    rawFid.fiducialId = 1;
-    rawFid.txDegreesNoCrosshair = 0.1;
-    rawFid.tyDegreesNoCrosshair = 0.2;
-    rawFid.targetAreaPercent = 0.3;
-    rawFid.ambiguity = 0.6;
-    rawFid.targetPoseCameraSpace = new double[] {0, 0, 0.4, 0, 0, 0};
-    rawFid.targetPoseRobotSpace = new double[] {0, 0, 0.5, 0, 0, 0};
-
-    com.limelightvision.PoseEstimate llEst = new com.limelightvision.PoseEstimate();
-    llEst.pose = pose;
-    llEst.timestampSeconds = 10.0;
-    llEst.latencyMillis = 20.0;
-    llEst.reportedTagCount = 1;
-    llEst.tagSpanMeters = 30.0;
-    llEst.avgTagDistanceMeters = 40.0;
-    llEst.avgTagAreaPercent = 50.0;
-    llEst.rawFiducials = new FiducialTarget[] {rawFid};
-    llEst.type = PoseEstimateType.MT2_WPIBLUE;
+    // Received at 10.02 s with 20 ms of latency, so captured at 10 s
+    byte[] frame =
+        new ObjectMapper(new MessagePackFactory())
+            .writeValueAsBytes(
+                Map.of(
+                    "cl", 15.0,
+                    "tl", 5.0,
+                    "botpose_orb_wpiblue", new double[] {1.0, 2.0, 0, 0, 0, 0},
+                    "botpose_tagcount", 1,
+                    "botpose_span", 30.0,
+                    "botpose_avgdist", 40.0,
+                    "botpose_avgarea", 50.0,
+                    "Fiducial", List.of(Map.of("fID", 1))));
+    com.limelightvision.PoseEstimate llEst =
+        new Limelight("limelight-test")
+            .getPoseEstimate(
+                PoseEstimateType.MT2_WPIBLUE, Limelight.decode(frame, 10_020_000_000L));
 
     CameraIO.PoseEstimate llConverted = new CameraIO.PoseEstimate(llEst);
 
-    assertEquals(pose, llConverted.pose());
-    assertEquals(10.0, llConverted.timestampSeconds());
+    assertEquals(new Pose2d(1.0, 2.0, Rotation2d.ZERO), llConverted.pose());
+    assertEquals(10.0, llConverted.timestampSeconds(), 1e-9);
     assertEquals(20.0, llConverted.latency());
     assertEquals(1, llConverted.tagCount());
     assertEquals(30.0, llConverted.tagSpan());
@@ -123,7 +125,7 @@ public class CameraIOTest {
   }
 
   @Test
-  public void testRawFiducialRecord() {
+  public void testRawFiducialRecord() throws Exception {
     CameraIO.RawFiducial defaultFid = new CameraIO.RawFiducial();
     assertEquals(0, defaultFid.id());
     assertEquals(0.0, defaultFid.txnc());
@@ -143,14 +145,19 @@ public class CameraIOTest {
     assertEquals(0.5, customFid.ambiguity());
 
     // Limelight constructor
-    FiducialTarget llFid = new FiducialTarget();
-    llFid.fiducialId = 3;
-    llFid.txDegreesNoCrosshair = 1.1;
-    llFid.tyDegreesNoCrosshair = 2.2;
-    llFid.targetAreaPercent = 3.3;
-    llFid.ambiguity = 0.6;
-    llFid.targetPoseCameraSpace = new double[] {0, 0, 4.4, 0, 0, 0};
-    llFid.targetPoseRobotSpace = new double[] {0, 0, 5.5, 0, 0, 0};
+    Map<String, Object> tag =
+        Map.of(
+            "fID", 3,
+            "tx_nocross", 1.1,
+            "ty_nocross", 2.2,
+            "ta", 3.3,
+            "ambig", 0.6,
+            "t6t_cs", new double[] {0, 0, 4.4, 0, 0, 0},
+            "t6t_rs", new double[] {0, 0, 5.5, 0, 0, 0});
+    byte[] frame =
+        new ObjectMapper(new MessagePackFactory())
+            .writeValueAsBytes(Map.of("Fiducial", List.of(tag)));
+    FiducialTarget llFid = Limelight.decode(frame).fiducialTargets[0];
 
     CameraIO.RawFiducial converted = new CameraIO.RawFiducial(llFid);
     assertEquals(3, converted.id());

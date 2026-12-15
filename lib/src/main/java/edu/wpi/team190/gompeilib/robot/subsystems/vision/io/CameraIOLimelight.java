@@ -63,9 +63,9 @@ public class CameraIOLimelight implements CameraIO {
     LimelightResults results = limelight != null ? limelight.getLatestResults() : null;
     if (results != null) {
       com.limelightvision.PoseEstimate mt1 =
-          limelight.getPoseEstimate(results, PoseEstimateType.MT1_WPIBLUE);
+          limelight.getPoseEstimate(PoseEstimateType.MT1_WPIBLUE, results);
       com.limelightvision.PoseEstimate mt2 =
-          limelight.getPoseEstimate(results, PoseEstimateType.MT2_WPIBLUE);
+          limelight.getPoseEstimate(PoseEstimateType.MT2_WPIBLUE, results);
 
       inputs.mt1PoseEstimate = new PoseEstimate(mt1);
       inputs.mt2PoseEstimate = new PoseEstimate(mt2);
@@ -79,7 +79,7 @@ public class CameraIOLimelight implements CameraIO {
   @Override
   public void setCameraPose(Pose3d pose) {
     if (limelight != null && pose != null) {
-      limelight.setCameraPose_RobotSpaceOverride(pose, false);
+      limelight.setCameraPoseRobotSpaceOverride(pose, false);
       needsFlush = true;
     }
   }

@@ -118,6 +118,8 @@ dependencies {
     testImplementation libs.pathplanner
     // testImplementation libs.choreo
     testImplementation "org.ejml:ejml-simple:0.44.0"
+    // Encodes Limelight result frames for the vision tests
+    testImplementation "org.msgpack:jackson-dataformat-msgpack:0.9.12"
 
     testRuntimeOnly libs.bundles.wpilib
     testRuntimeOnly libs.bundles.aspectj

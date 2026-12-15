@@ -1,17 +1,17 @@
 
 [versions]
-wpilib = "2027.0.0-alpha-7"
-wpilib-jni = "2027.0.0-alpha-7"
+wpilib = "2027.0.0-alpha-8"
+wpilib-jni = "2027.0.0-alpha-8"
 phoenix6 = "26.70.0-alpha-2"
 # choreo = "2027.0.0-alpha-3" # Now WPILib 2027 alpha-7 compatible; re-enable once confirmed.
 aspectj = "1.9.25.1"
-advantagekit = "27.0.0-alpha-6"
+advantagekit = "27.0.0-alpha-7"
 quickbuf = "1.4"
 jackson = "2.22.3"
 # jackson-annotations dropped its patch digit at 2.20+ (2.22, not 2.22.x) while core/databind kept theirs.
 jackson-annotations = "2.22"
 pathplanner = "2027.0.0-alpha-4.1"
-limelight = "2.0.0-beta9-alpha7"
+limelight = "2027.1.6-alpha7"
 # Runtime dependency of wpilib-tunables (TunableConfig properties); matches what GradleRIO resolves.
 avaje-jsonb = "3.14"
 

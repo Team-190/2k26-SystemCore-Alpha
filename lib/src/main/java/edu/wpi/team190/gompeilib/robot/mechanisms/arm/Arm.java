@@ -12,7 +12,6 @@ import edu.wpi.team190.gompeilib.io.physics.PlantMechanismSim;
 import edu.wpi.team190.gompeilib.logging.Trace;
 import edu.wpi.team190.gompeilib.robot.common.core.MechanismConversion;
 import edu.wpi.team190.gompeilib.robot.common.core.PositionalMechanism;
-import edu.wpi.team190.gompeilib.robot.common.core.PositionalMechanism.Travel;
 import java.util.Optional;
 import org.wpilib.command2.Subsystem;
 import org.wpilib.units.AngleUnit;

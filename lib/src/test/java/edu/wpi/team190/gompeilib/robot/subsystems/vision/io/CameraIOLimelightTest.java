@@ -3,18 +3,21 @@ package edu.wpi.team190.gompeilib.robot.subsystems.vision.io;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.limelightvision.FiducialTarget;
 import com.limelightvision.IMUMode;
 import com.limelightvision.Limelight;
 import com.limelightvision.LimelightResults;
 import com.limelightvision.PoseEstimateType;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConstants;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.msgpack.jackson.dataformat.MessagePackFactory;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.system.Timer;
 
@@ -48,40 +51,21 @@ public class CameraIOLimelightTest {
   }
 
   @Test
-  public void testUpdateInputsWithResults() {
-    Limelight mockLimelight = mock(Limelight.class);
-    CameraIOLimelight io = new CameraIOLimelight("test", mockLimelight);
+  public void testUpdateInputsWithResults() throws Exception {
+    Map<String, Object> tag =
+        Map.of("fID", 5, "tx_nocross", 1.0, "ty_nocross", 2.0, "ta", 0.5, "ambig", 0.1);
+    byte[] frame =
+        new ObjectMapper(new MessagePackFactory())
+            .writeValueAsBytes(
+                Map.of(
+                    "botpose_wpiblue", new double[] {1.0, 2.0, 0, 0, 0, 0},
+                    "botpose_orb_wpiblue", new double[] {3.0, 4.0, 0, 0, 0, 45.0},
+                    "Fiducial", List.of(tag)));
+    LimelightResults results = Limelight.decode(frame, 12_340_000_000L);
 
-    LimelightResults results = new LimelightResults();
-    when(mockLimelight.getLatestResults()).thenReturn(results);
-
-    com.limelightvision.PoseEstimate mockMt1 = new com.limelightvision.PoseEstimate();
-    mockMt1.pose = new Pose2d(1.0, 2.0, Rotation2d.fromDegrees(0));
-    mockMt1.timestampSeconds = 12.34;
-    mockMt1.latencyMillis = 15.0;
-    mockMt1.reportedTagCount = 1;
-    mockMt1.tagSpanMeters = 1.0;
-    mockMt1.avgTagDistanceMeters = 2.0;
-    mockMt1.avgTagAreaPercent = 0.5;
-    FiducialTarget target1 = new FiducialTarget();
-    target1.fiducialId = 5;
-    target1.txDegreesNoCrosshair = 1.0;
-    target1.tyDegreesNoCrosshair = 2.0;
-    target1.targetAreaPercent = 0.5;
-    target1.ambiguity = 0.1;
-    target1.targetPoseCameraSpace = new double[] {0, 0, 2.0, 0, 0, 0};
-    target1.targetPoseRobotSpace = new double[] {0, 0, 2.0, 0, 0, 0};
-    mockMt1.rawFiducials = new FiducialTarget[] {target1};
-
-    com.limelightvision.PoseEstimate mockMt2 = new com.limelightvision.PoseEstimate();
-    mockMt2.pose = new Pose2d(3.0, 4.0, Rotation2d.fromDegrees(45));
-    mockMt2.timestampSeconds = 12.34;
-    mockMt2.reportedTagCount = 1;
-    mockMt2.type = PoseEstimateType.MT2_WPIBLUE;
-    mockMt2.rawFiducials = new FiducialTarget[] {};
-
-    when(mockLimelight.getPoseEstimate(results, PoseEstimateType.MT1_WPIBLUE)).thenReturn(mockMt1);
-    when(mockLimelight.getPoseEstimate(results, PoseEstimateType.MT2_WPIBLUE)).thenReturn(mockMt2);
+    Limelight limelight = spy(new Limelight("limelight-test"));
+    doReturn(results).when(limelight).getLatestResults();
+    CameraIOLimelight io = new CameraIOLimelight("test", limelight);
 
     CameraIO.LimelightIOInputs inputs = new CameraIO.LimelightIOInputs();
     io.updateInputs(inputs);
@@ -95,18 +79,18 @@ public class CameraIOLimelightTest {
     assertEquals(1, inputs.rawFiducials.length);
     assertEquals(5, inputs.rawFiducials[0].id());
     assertEquals(1, inputs.mt1RawFiducials.length);
-    assertEquals(0, inputs.mt2RawFiducials.length);
+    assertEquals(1, inputs.mt2RawFiducials.length);
 
     // Test fallback to MT2 fiducials when MT1 has no fiducials
-    mockMt1.rawFiducials = new FiducialTarget[0];
-    FiducialTarget target2 = new FiducialTarget();
-    target2.fiducialId = 7;
-    mockMt2.rawFiducials = new FiducialTarget[] {target2};
+    doReturn(new com.limelightvision.PoseEstimate())
+        .when(limelight)
+        .getPoseEstimate(PoseEstimateType.MT1_WPIBLUE, results);
 
     CameraIO.LimelightIOInputs fallbackInputs = new CameraIO.LimelightIOInputs();
     io.updateInputs(fallbackInputs);
+    assertEquals(0, fallbackInputs.mt1RawFiducials.length);
     assertEquals(1, fallbackInputs.rawFiducials.length);
-    assertEquals(7, fallbackInputs.rawFiducials[0].id());
+    assertEquals(5, fallbackInputs.rawFiducials[0].id());
   }
 
   @Test
@@ -131,12 +115,12 @@ public class CameraIOLimelightTest {
 
     Pose3d pose = new Pose3d();
     io.setCameraPose(pose);
-    verify(mockLimelight).setCameraPose_RobotSpaceOverride(pose, false);
+    verify(mockLimelight).setCameraPoseRobotSpaceOverride(pose, false);
 
     // Null pose should not call through
     io.setCameraPose(null);
     verify(mockLimelight, times(1))
-        .setCameraPose_RobotSpaceOverride(any(Pose3d.class), anyBoolean());
+        .setCameraPoseRobotSpaceOverride(any(Pose3d.class), anyBoolean());
 
     // Single instance flushes on robot orientation set
     io.setRobotOrientation(15.0, 2.5);
