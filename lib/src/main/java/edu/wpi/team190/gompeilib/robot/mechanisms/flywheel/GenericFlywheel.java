@@ -117,7 +117,7 @@ public class GenericFlywheel
   }
 
   /**
-   * Creates a flywheel with zero velocity and voltage goals.
+   * Creates a flywheel with zero velocity and voltage goals, limited to what the motors can reach.
    *
    * @param motorFactory how to build the flywheel's motors
    * @param subsystem the subsystem that owns the flywheel, for its log prefix
@@ -137,8 +137,8 @@ public class GenericFlywheel
         new Setpoint<>(
             RadiansPerSecond.of(0),
             constants.velocityOffsetStep,
-            RadiansPerSecond.of(-constants.motor.gearRatio * constants.flywheelGearbox.freeSpeed),
-            RadiansPerSecond.of(constants.motor.gearRatio * constants.flywheelGearbox.freeSpeed)),
+            RadiansPerSecond.of(-constants.flywheelGearbox.freeSpeed / constants.motor.gearRatio),
+            RadiansPerSecond.of(constants.flywheelGearbox.freeSpeed / constants.motor.gearRatio)),
         new Setpoint<>(Volts.of(0), constants.voltageOffsetStep, Volts.of(-12), Volts.of(12)));
   }
 

@@ -166,6 +166,19 @@ public class GenericFlywheelTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void testDefaultVelocityGoalStopsAtTheGearedFreeSpeed() {
+    Setpoint<AngularVelocityUnit> goal =
+        new GenericFlywheel(factory, subsystem, constants, "Test").getVelocityGoal();
+    // Geared 2:1 down
+    double maxRadPerSec = DCMotor.getKrakenX60Foc(2).freeSpeed / 2.0;
+
+    goal.setSetpoint(RadiansPerSecond.of(1e6));
+    assertEquals(maxRadPerSec, goal.getNewSetpoint().in(RadiansPerSecond), 1e-6);
+    goal.setSetpoint(RadiansPerSecond.of(-1e6));
+    assertEquals(-maxRadPerSec, goal.getNewSetpoint().in(RadiansPerSecond), 1e-6);
+  }
+
+  @Test
   public void testPeriodicRunsTheCurrentState() {
     try (MockedStatic<Logger> logger = mockStatic(Logger.class)) {
       GenericFlywheel flywheel = new GenericFlywheel(factory, subsystem, constants, "Test");
