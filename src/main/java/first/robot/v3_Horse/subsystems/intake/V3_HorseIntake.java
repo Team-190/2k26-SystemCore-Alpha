@@ -1,6 +1,7 @@
 package first.robot.v3_Horse.subsystems.intake;
 
 import static org.wpilib.units.Units.Meters;
+import static org.wpilib.units.Units.Seconds;
 import static org.wpilib.units.Units.Volts;
 
 import edu.wpi.team190.gompeilib.characterization.CharacterizationConfig;
@@ -309,21 +310,33 @@ public class V3_HorseIntake extends SubsystemBase {
         });
   }
 
+  /**
+   * Homes both extensions against their hard stops, then stows. If another control takes over, homing
+   * ends and leaves that control alone. If it is interrupted or times out, the extensions stop.
+   */
   public Command zeroExtensions() {
     return Commands.sequence(
             Commands.runOnce(() -> rollerState = RollerState.STOP),
             Commands.runOnce(() -> extensionState = ExtensionState.ZERO),
-            Commands.parallel(leftExtension.home(), rightExtension.home()),
-            Commands.runOnce(() -> extensionState = ExtensionState.STOW))
+            Commands.parallel(leftExtension.home(), rightExtension.home())
+                .until(() -> extensionState != ExtensionState.ZERO),
+            Commands.runOnce(
+                () -> {
+                  if (extensionState == ExtensionState.ZERO) {
+                    extensionState = ExtensionState.STOW;
+                  }
+                }))
         .finallyDo(
             interrupted -> {
               // Not zeroed, so don't trust position control; stop driving into the hard stop.
-              if (interrupted) {
+              if (interrupted && extensionState == ExtensionState.ZERO) {
                 extensionState = ExtensionState.STOP;
                 leftExtension.setVoltageGoal(Volts.zero());
                 rightExtension.setVoltageGoal(Volts.zero());
               }
-            });
+            })
+        // Outside finallyDo, so that a timeout interrupts it
+        .withTimeout(V3_HorseIntakeConstants.EXTENSION_HOMING_TIMEOUT.in(Seconds));
   }
 
   public Command resetIntakeZeroPosition() {

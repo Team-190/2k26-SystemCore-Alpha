@@ -28,6 +28,7 @@ import org.wpilib.units.DistanceUnit;
 import org.wpilib.units.Units;
 import org.wpilib.units.VoltageUnit;
 import org.wpilib.units.measure.Distance;
+import org.wpilib.units.measure.Time;
 import org.wpilib.units.measure.Voltage;
 
 public class V3_HorseIntakeConstants {
@@ -248,6 +249,12 @@ public class V3_HorseIntakeConstants {
           Amps.of(20.0),
           Seconds.of(0.15),
           Meters.of(MIN_EXTENSION));
+
+  /**
+   * How long extension homing can run before it gives up. Full travel takes about 3.3 s at 1 V, from
+   * the kS and kV below.
+   */
+  public static final Time EXTENSION_HOMING_TIMEOUT = Seconds.of(5.0);
 
   private static ExtensionConstants extensionConstants(
       int canId, MotorDirection direction, String name) {
