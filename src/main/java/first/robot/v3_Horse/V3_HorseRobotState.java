@@ -97,8 +97,7 @@ public class V3_HorseRobotState {
     localization =
         new Localization(
             List.of(globalZone, blueHubZone, redHubZone, blueTowerZone, redTowerZone),
-            V3_HorseConstants.DRIVE_CONSTANTS.driveConfig.kinematics(),
-            2);
+            V3_HorseConstants.DRIVE_CONSTANTS.driveConfig.kinematics());
 
     distanceToHub =
         Distance.ofBaseUnits(
