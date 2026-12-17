@@ -176,14 +176,14 @@ public class SwerveDrive extends SubsystemBase {
   @Trace
   public void periodic() {
     driveConstants.reentrantLock.lock();
-
-    gyroIO.updateInputs(gyroInputs);
-
-    for (int i = 0; i < 4; i++) {
-      modules[i].updateInputs();
+    try {
+      gyroIO.updateInputs(gyroInputs);
+      for (int i = 0; i < 4; i++) {
+        modules[i].updateInputs();
+      }
+    } finally {
+      driveConstants.reentrantLock.unlock();
     }
-
-    driveConstants.reentrantLock.unlock();
 
     Logger.processInputs("Drive/Gyro", gyroInputs);
 

@@ -730,4 +730,42 @@ public class SwerveDriveTest extends GompeiLibTestBase {
     assertEquals(0.0, angular.kI, 1e-9);
     assertEquals(0.2, angular.kD, 1e-9);
   }
+
+  @Test
+  public void testReleasesTheLockWhenReadingTheSensorsFails() {
+    withDrive(
+        _ -> {
+          throw new IllegalStateException("sensor");
+        },
+        drive -> {
+          assertThrows(IllegalStateException.class, drive::periodic);
+          assertFalse(driveConstants.reentrantLock.isLocked());
+        });
+  }
+
+  private void withDrive(Consumer<GyroTelemetry> gyro, Consumer<SwerveDrive> body) {
+    try (MockedStatic<AutoBuilder> _ = mockStatic(AutoBuilder.class);
+        MockedStatic<RobotConfig> mockRobotConfig = mockStatic(RobotConfig.class);
+        MockedStatic<Logger> _ = mockStatic(Logger.class);
+        MockedStatic<RobotState> _ = mockStatic(RobotState.class)) {
+      mockRobotConfig.when(RobotConfig::fromGUISettings).thenReturn(mock(RobotConfig.class));
+      doAnswer(
+              invocation -> {
+                gyro.accept(invocation.getArgument(0));
+                return null;
+              })
+          .when(lowFreqGyroIO)
+          .updateInputs(any());
+      body.accept(
+          new SwerveDrive(
+              driveConstants,
+              lowFreqGyroIO,
+              flModuleIO,
+              frModuleIO,
+              blModuleIO,
+              brModuleIO,
+              robotPoseSupplier,
+              resetPoseConsumer));
+    }
+  }
 }
