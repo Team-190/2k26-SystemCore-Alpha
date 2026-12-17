@@ -251,9 +251,9 @@ public class V3_HorseRobotState {
         new Rectangle2d(
             AllianceFlipUtil.apply(
                 new Translation2d(
-                    FieldConstants.LinesVertical.neutralZoneNear,
+                    FieldConstants.LinesVertical.allianceZone,
                     FieldConstants.fieldWidth + Units.inchesToMeters(15))),
-            AllianceFlipUtil.apply(new Translation2d(0, -Units.inchesToMeters(-15))));
+            AllianceFlipUtil.apply(new Translation2d(0, -Units.inchesToMeters(15))));
 
     inAllianceZone = allianceZone.contains(getGlobalPose().getTranslation());
 
