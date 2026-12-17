@@ -103,8 +103,8 @@ public class V3_HorseCompositeCommands {
   }
 
   /**
-   * Holds the fixed robot heading while spinning up, then runs the roller floor once the shooter
-   * and heading are ready.
+   * Spins up for a fixed shot, then runs the roller floor once the shooter is ready. Doesn't turn the
+   * robot or check where it's facing: the driver aims.
    */
   public static Command fixedShotCommand(
       V3_HorseRollerFloor rollerFloor,
@@ -115,7 +115,6 @@ public class V3_HorseCompositeCommands {
         Commands.sequence(
             shooter.runFixedShot(fixedShot),
             Commands.waitUntil(() -> shooter.atGoal()),
-            Commands.waitSeconds(1),
             rollerFloor.setState(RollerFloorState.RUN),
             intake.squishIntake()));
   }

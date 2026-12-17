@@ -186,9 +186,9 @@ public class V3_HorseShooter extends SubsystemBase {
 
     Logger.recordOutput(
         "Shooter/Hood At Goal",
-        (V3_HorseRobotState.isInAllianceZone())
-            ? hood.atPositionGoal()
-            : hoodFeedingTrigger.getAsBoolean());
+        shooterGoal == ShooterGoal.FEED
+            ? hoodFeedingTrigger.getAsBoolean()
+            : hood.atPositionGoal());
   }
 
   private Feedforward getCurrentFeedforward() {
@@ -215,11 +215,12 @@ public class V3_HorseShooter extends SubsystemBase {
         .andThen(setGoal(ShooterGoal.FIXED_SHOTS));
   }
 
+  /** Whether the shooter is ready. Feeding has looser tolerances than every other goal. */
   public boolean atGoal() {
     return shooterGoal == appliedGoal
-        && (V3_HorseRobotState.isInAllianceZone()
-            ? (flywheelShootingTrigger.getAsBoolean() && hood.atPositionGoal())
-            : (flywheelFeedingTrigger.getAsBoolean() && hoodFeedingTrigger.getAsBoolean()));
+        && (shooterGoal == ShooterGoal.FEED
+            ? (flywheelFeedingTrigger.getAsBoolean() && hoodFeedingTrigger.getAsBoolean())
+            : (flywheelShootingTrigger.getAsBoolean() && hood.atPositionGoal()));
   }
 
   public Command waitUntilAtGoal() {
