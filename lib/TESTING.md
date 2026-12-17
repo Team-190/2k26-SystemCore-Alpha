@@ -19,7 +19,7 @@ Every class in `lib/src/main/java/.../Foo.java` must have its unit test located 
 | **Subsystem** | `Extension`, `SwerveDrive`, `GenericRoller` | Mock the IO layer completely. Assert `periodic()` behavior, command factories, state transitions, and logging calls. |
 | **Constants / builder record** | `ExtensionConstants`, `VisionConstants` | Every field on the record/builder gets a distinct, non-default value that is asserted. Partial builder coverage is not acceptable. |
 | **State / mode enum** | `ExtensionState`, `RobotMode` | Every enum constant and any attached lookup/transition logic. |
-| **Pure utility / math** | `GeometryUtil`, `LinearProfile`, `Gains`, `MeasureUtil` | No mocking. Cover nominal, zero, negative, and boundary inputs explicitly. |
+| **Pure utility / math** | `GeometryUtil`, `Gains`, `MeasureUtil` | No mocking. Cover nominal, zero, negative, and boundary inputs explicitly. |
 | **Data record / observation** | `VisionPoseObservation`, `VisionMultiTxTyObservation` | Constructor/accessor values and `equals`/`hashCode` if overridden. |
 | **Robot harness scenario** | Full-match, binding, and auto scenarios in the robot project | Drives the real `Robot` through the JUnit harness (`DriverStationSim`, joystick sims, stepped timing); asserts on device sim state and the ground-truth pose with named tolerances; checks for exceptions, command conflicts, and alerts (#47). |
 
