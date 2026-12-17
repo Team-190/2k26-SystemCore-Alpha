@@ -572,6 +572,7 @@ public class CameraLimelightTest {
             .build();
 
     List<VisionPoseObservation> poseObs = new ArrayList<>();
+    List<VisionSingleTxTyObservation> singleObs = new ArrayList<>();
     LimelightIOInputsAutoLogged inputs = new LimelightIOInputsAutoLogged();
 
     try (MockedStatic<Logger> _ = mockStatic(Logger.class);
@@ -590,7 +591,7 @@ public class CameraLimelightTest {
               () -> Rotation2d.fromDegrees(0),
               () -> new ChassisVelocities(),
               List.of(poseObs::addAll),
-              List.of());
+              List.of(singleObs::addAll));
 
       CameraIO.RawFiducial fid = new CameraIO.RawFiducial(1, 0.1, 0.2, 0.3, 2.0, 2.0, 0.05);
       inputs.mt2PoseEstimate =
@@ -612,6 +613,7 @@ public class CameraLimelightTest {
       // Loop 1: Fresh frame at timestamp 15.0 -> accepted
       camera.periodic();
       assertEquals(1, poseObs.size());
+      assertEquals(1, singleObs.size());
 
       // Loop 2: Stale frame at same timestamp 15.0 -> dropped!
       poseObs.clear();
@@ -621,6 +623,7 @@ public class CameraLimelightTest {
       // Loop 3: Still stale frame at 15.0 -> dropped!
       camera.periodic();
       assertEquals(0, poseObs.size());
+      assertEquals(1, singleObs.size(), "A repeated frame must not send its tags again");
 
       // Loop 4: New fresh frame at timestamp 15.02 -> accepted!
       inputs.mt2PoseEstimate =
@@ -629,6 +632,7 @@ public class CameraLimelightTest {
       inputs.mt2RawFiducials = new CameraIO.RawFiducial[] {fid};
       camera.periodic();
       assertEquals(1, poseObs.size());
+      assertEquals(2, singleObs.size());
     }
   }
 

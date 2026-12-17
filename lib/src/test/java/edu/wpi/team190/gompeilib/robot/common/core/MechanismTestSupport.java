@@ -152,8 +152,9 @@ public final class MechanismTestSupport {
                   Radians.of(0)));
       doAnswer(
               invocation -> {
-                ((AbsoluteEncoderTelemetry) invocation.getArgument(0)).absolutePosition =
-                    Rotations.of(0.25);
+                AbsoluteEncoderTelemetry telemetry = invocation.getArgument(0);
+                telemetry.connected = true;
+                telemetry.absolutePosition = Rotations.of(0.25);
                 return null;
               })
           .when(encoderIO)

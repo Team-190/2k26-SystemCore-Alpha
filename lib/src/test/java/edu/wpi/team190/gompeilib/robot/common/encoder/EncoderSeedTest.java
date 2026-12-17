@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.littletonrobotics.junction.Logger;
 import org.mockito.MockedStatic;
+import org.wpilib.driverstation.DriverStationErrors;
 
 public class EncoderSeedTest extends GompeiLibTestBase {
   private MockedStatic<Logger> logger;
@@ -37,8 +38,9 @@ public class EncoderSeedTest extends GompeiLibTestBase {
     AbsoluteEncoderIO encoder = mock(AbsoluteEncoderIO.class);
     doAnswer(
             invocation -> {
-              ((AbsoluteEncoderTelemetry) invocation.getArgument(0)).absolutePosition =
-                  Rotations.of(0.125);
+              AbsoluteEncoderTelemetry telemetry = invocation.getArgument(0);
+              telemetry.connected = true;
+              telemetry.absolutePosition = Rotations.of(0.125);
               return null;
             })
         .when(encoder)
@@ -49,7 +51,7 @@ public class EncoderSeedTest extends GompeiLibTestBase {
     core.periodic();
     logger.verify(() -> Logger.processInputs(eq("Test/Mechanism/Encoder"), any()));
 
-    seed.seedPosition();
+    assertTrue(seed.seedPosition());
     verify(motors.motor).setPosition(Rotations.of(0.125));
   }
 
@@ -58,8 +60,9 @@ public class EncoderSeedTest extends GompeiLibTestBase {
     AbsoluteEncoderIO encoder = mock(AbsoluteEncoderIO.class);
     doAnswer(
             invocation -> {
-              ((AbsoluteEncoderTelemetry) invocation.getArgument(0)).absolutePosition =
-                  Rotations.of(0.4);
+              AbsoluteEncoderTelemetry telemetry = invocation.getArgument(0);
+              telemetry.connected = true;
+              telemetry.absolutePosition = Rotations.of(0.4);
               return null;
             })
         .when(encoder)
@@ -67,10 +70,21 @@ public class EncoderSeedTest extends GompeiLibTestBase {
     EncoderSeed seed = new EncoderSeed(core, encoder);
 
     // No loop has run, so the seed must read the encoder itself
-    seed.seedPosition();
+    assertTrue(seed.seedPosition());
     verify(encoder).updateInputs(any());
     logger.verify(() -> Logger.processInputs(eq("Test/Mechanism/Encoder"), any()));
     verify(motors.motor).setPosition(Rotations.of(0.4));
+  }
+
+  @Test
+  public void testDoesNotSeedFromADisconnectedEncoder() {
+    // The encoder reports nothing, so its telemetry keeps its disconnected default
+    EncoderSeed seed = new EncoderSeed(core, mock(AbsoluteEncoderIO.class));
+    try (MockedStatic<DriverStationErrors> errors = mockStatic(DriverStationErrors.class)) {
+      assertFalse(seed.seedPosition());
+      errors.verify(() -> DriverStationErrors.reportError(contains("not connected"), eq(false)));
+    }
+    verify(motors.motor, never()).setPosition(any());
   }
 
   @Test

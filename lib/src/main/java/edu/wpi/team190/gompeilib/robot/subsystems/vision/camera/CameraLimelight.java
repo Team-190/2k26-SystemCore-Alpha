@@ -68,6 +68,7 @@ public abstract class CameraLimelight extends Camera {
 
   protected double lastMT1TimestampSeconds = -1.0;
   protected double lastMT2TimestampSeconds = -1.0;
+  private double lastFiducialsTimestampSeconds = -1.0;
 
   public CameraLimelight(
       CameraIO io,
@@ -324,11 +325,15 @@ public abstract class CameraLimelight extends Camera {
               VecBuilder.fill(xyStdDev, xyStdDev, thetaStdev)));
     }
 
-    if (inputs.rawFiducials != null && inputs.rawFiducials.length != 0) {
-      double fiducialsTimestamp =
-          inputs.mt1PoseEstimate.timestampSeconds() > 0
-              ? inputs.mt1PoseEstimate.timestampSeconds()
-              : inputs.mt2PoseEstimate.timestampSeconds();
+    double fiducialsTimestamp =
+        inputs.mt1PoseEstimate.timestampSeconds() > 0
+            ? inputs.mt1PoseEstimate.timestampSeconds()
+            : inputs.mt2PoseEstimate.timestampSeconds();
+    // The same frame stays in the inputs until a new one arrives, so only send its tags once
+    if (inputs.rawFiducials != null
+        && inputs.rawFiducials.length != 0
+        && !isStaleFrame(fiducialsTimestamp, lastFiducialsTimestampSeconds)) {
+      lastFiducialsTimestampSeconds = fiducialsTimestamp;
       Pose3d fiducialsCamPose =
           mt1Valid
               ? mt1Capture.cameraPose()

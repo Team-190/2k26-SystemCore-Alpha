@@ -5,6 +5,7 @@ import edu.wpi.team190.gompeilib.io.encoder.interfaces.AbsoluteEncoderIO;
 import edu.wpi.team190.gompeilib.robot.common.core.MechanismCore;
 import java.util.Objects;
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.driverstation.DriverStationErrors;
 
 /**
  * An absolute encoder on the gearbox output that can seed the motors' position. It is read and
@@ -30,11 +31,21 @@ public final class EncoderSeed implements MechanismCore.Component {
 
   /**
    * Reads the encoder now, so the seed doesn't wait for the next loop, and resets the motors'
-   * position to that reading.
+   * position to that reading. If the encoder isn't connected, its reading can't be trusted, so this
+   * reports an error and leaves the motors' position alone. An encoder created moments ago may not
+   * have reported yet; try again once it has.
+   *
+   * @return whether the position was seeded
    */
-  public void seedPosition() {
+  public boolean seedPosition() {
     read(core.getTopic());
+    if (!telemetry.connected) {
+      DriverStationErrors.reportError(
+          core.getTopic() + ": encoder not connected, so the position was not seeded", false);
+      return false;
+    }
     core.getMotors().setPosition(telemetry.absolutePosition);
+    return true;
   }
 
   @Override

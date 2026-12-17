@@ -37,8 +37,9 @@ public class AbsoluteEncoderArmTest extends GompeiLibTestBase {
     encoder = mock(AbsoluteEncoderIO.class);
     doAnswer(
             invocation -> {
-              ((AbsoluteEncoderTelemetry) invocation.getArgument(0)).absolutePosition =
-                  Rotations.of(0.125);
+              AbsoluteEncoderTelemetry telemetry = invocation.getArgument(0);
+              telemetry.connected = true;
+              telemetry.absolutePosition = Rotations.of(0.125);
               return null;
             })
         .when(encoder)
