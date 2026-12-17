@@ -25,7 +25,7 @@ public class LocalizationTest {
             new Translation2d(-0.5, 0.5),
             new Translation2d(-0.5, -0.5));
 
-    Localization loc = new Localization(List.of(zone), kinematics, 1.0);
+    Localization loc = new Localization(List.of(zone), kinematics);
 
     loc.resetPose(new Pose2d(1.0, 2.0, new Rotation2d()));
     assertEquals(new Pose2d(1.0, 2.0, new Rotation2d()), loc.getEstimatedPose(zone));
@@ -70,5 +70,43 @@ public class LocalizationTest {
     // Also get estimated pose for an unknown/empty zone to hit else branch
     FieldZone emptyZone = new FieldZone(Set.of());
     assertNotNull(loc.getEstimatedPose(emptyZone));
+  }
+
+  @Test
+  public void testPosesWithoutTagsDontReachTheRegions() {
+    FieldZone zone = new FieldZone(Set.of(new FieldTag(1, Pose3d.ZERO)));
+    FieldZone unregisteredZone = new FieldZone(Set.of());
+    Localization loc =
+        new Localization(
+            List.of(zone),
+            new SwerveDriveKinematics(
+                new Translation2d(0.5, 0.5),
+                new Translation2d(0.5, -0.5),
+                new Translation2d(-0.5, 0.5),
+                new Translation2d(-0.5, -0.5)));
+    SwerveModulePosition[] modulePositions = {
+      new SwerveModulePosition(),
+      new SwerveModulePosition(),
+      new SwerveModulePosition(),
+      new SwerveModulePosition()
+    };
+    loc.addOdometryObservation(1.0, Rotation2d.ZERO, modulePositions);
+
+    loc.addPoseObservations(List.of(poseAtOneMeter(Set.of())));
+    assertEquals(0.0, loc.getEstimatedPose(zone).getX(), 1e-9);
+    // A zone without its own region reads the global estimator, which takes every pose
+    assertEquals(0.5, loc.getEstimatedPose(unregisteredZone).getX(), 1e-9);
+
+    loc.addPoseObservations(List.of(poseAtOneMeter(Set.of(1))));
+    assertEquals(0.5, loc.getEstimatedPose(zone).getX(), 1e-9);
+  }
+
+  /** A vision pose at x = 1 m, trusted as much as odometry. */
+  private static VisionPoseObservation poseAtOneMeter(Set<Integer> tagIds) {
+    return new VisionPoseObservation(
+        new Pose2d(1.0, 0.0, Rotation2d.ZERO),
+        tagIds,
+        1.0,
+        org.wpilib.math.linalg.VecBuilder.fill(0.1, 0.1, 0.1));
   }
 }

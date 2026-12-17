@@ -17,10 +17,7 @@ public class Localization {
 
   private final SwerveDrivePoseEstimator globalPoseEstimator;
 
-  public Localization(
-      List<FieldZone> estimationZones,
-      SwerveDriveKinematics kinematics,
-      double bufferLengthSeconds) {
+  public Localization(List<FieldZone> estimationZones, SwerveDriveKinematics kinematics) {
     this.globalPoseEstimator =
         new SwerveDrivePoseEstimator(
             kinematics,
@@ -56,6 +53,8 @@ public class Localization {
     estimationRegions.forEach(
         zone ->
             poseObservations.stream()
+                // containsAll is true for an empty set, which would put it in every region
+                .filter(observation -> !observation.tagIds().isEmpty())
                 .filter(
                     observation -> zone.getAprilTags().keySet().containsAll(observation.tagIds()))
                 .filter(observation -> !GeometryUtil.isNaN(observation.pose()))
