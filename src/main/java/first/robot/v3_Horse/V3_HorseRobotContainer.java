@@ -446,7 +446,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .rightBumper()
         .whileTrue(
             V3_HorseCompositeCommands.intakeCollect(intake).withName("operator-rightBumper-true"))
-        .onFalse(intake.setRollerState(RollerState.IDLE).withName("operator-leftBumper-false"));
+        .onFalse(intake.setRollerState(RollerState.IDLE).withName("operator-rightBumper-false"));
 
     operator
         .leftTrigger()
@@ -456,7 +456,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
     operator
         .rightTrigger()
         .whileTrue(intake.extakeRollers().withName("operator-rightTrigger-true"))
-        .onFalse(intake.setRollerState(RollerState.IDLE).withName("operator-leftTrigger-false"));
+        .onFalse(intake.setRollerState(RollerState.IDLE).withName("operator-rightTrigger-false"));
     operator
         .getHID()
         .povUp()
