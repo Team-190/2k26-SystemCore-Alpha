@@ -216,10 +216,10 @@ public class GeometryUtilTest {
     Rectangle2d rectangle = new Rectangle2d(new Pose2d(0, 0, Rotation2d.ZERO), 1, 1);
     Pose2d[] poses = GeometryUtil.rectanglePose2ds(rectangle);
     Pose2d[] correctPoses = {
-      new Pose2d(1.0, 1.0, Rotation2d.ZERO),
-      new Pose2d(-1.0, 1.0, Rotation2d.ZERO),
-      new Pose2d(-1.0, -1.0, Rotation2d.ZERO),
-      new Pose2d(1.0, -1.0, Rotation2d.ZERO),
+      new Pose2d(0.5, 0.5, Rotation2d.ZERO),
+      new Pose2d(-0.5, 0.5, Rotation2d.ZERO),
+      new Pose2d(-0.5, -0.5, Rotation2d.ZERO),
+      new Pose2d(0.5, -0.5, Rotation2d.ZERO),
       new Pose2d(0, 0, Rotation2d.ZERO),
     };
     for (int i = 0; i < 5; i++) {
@@ -244,5 +244,31 @@ public class GeometryUtilTest {
     Rectangle2d[] offsetRectangles = {new Rectangle2d(new Pose2d(3, 3, Rotation2d.ZERO), 1, 1)};
     assertTrue(
         GeometryUtil.intersects(offsetRectangles, new Pose2d(0, 0, Rotation2d.ZERO), 10, 10));
+  }
+
+  @Test
+  @Order(20)
+  void testRectangleIntersectsWithoutContainedCornersOrCenters() {
+    Rectangle2d[] wide = {new Rectangle2d(new Pose2d(0, 0, Rotation2d.ZERO), 10, 1)};
+
+    // Two long rectangles crossing away from both centers
+    assertTrue(GeometryUtil.intersects(wide, new Pose2d(3, 3, Rotation2d.ZERO), 1, 10));
+    assertTrue(GeometryUtil.intersects(wide, new Pose2d(3, 3, Rotation2d.fromDegrees(90)), 10, 1));
+    assertFalse(GeometryUtil.intersects(wide, new Pose2d(3, 6, Rotation2d.ZERO), 1, 10));
+
+    // Only the zone's corner is inside the turned target
+    Rectangle2d[] square = {new Rectangle2d(new Pose2d(0, 0, Rotation2d.ZERO), 2, 2)};
+    Rotation2d turned = Rotation2d.fromDegrees(45);
+    assertTrue(GeometryUtil.intersects(square, new Pose2d(1.6, 1.6, turned), 2, 2));
+    assertFalse(GeometryUtil.intersects(square, new Pose2d(1.8, 1.8, turned), 2, 2));
+  }
+
+  @Test
+  @Order(21)
+  void testRotatedRectanglePose2ds() {
+    Rectangle2d rectangle = new Rectangle2d(new Pose2d(5, 3, Rotation2d.fromDegrees(90)), 4, 2);
+    Pose2d corner = GeometryUtil.rectanglePose2ds(rectangle)[0];
+    assertEquals(4.0, corner.getX(), 1e-9);
+    assertEquals(5.0, corner.getY(), 1e-9);
   }
 }

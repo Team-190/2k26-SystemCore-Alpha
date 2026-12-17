@@ -140,41 +140,27 @@ public class GeometryUtil {
    */
   public static boolean intersects(Rectangle2d[] rectangle2ds, Pose2d pose, double x, double y) {
     Rectangle2d target = new Rectangle2d(pose, x, y);
-
-    double hx = x / 2.0;
-    double hy = y / 2.0;
-
-    // Target corners (correctly rotated)
-    Translation2d[] corners =
-        new Translation2d[] {
-          new Translation2d(hx, hy),
-          new Translation2d(-hx, hy),
-          new Translation2d(-hx, -hy),
-          new Translation2d(hx, -hy)
-        };
-
-    Translation2d center = pose.getTranslation();
-    Rotation2d rot = pose.getRotation();
-
     for (Rectangle2d rectangle : rectangle2ds) {
-
-      for (Translation2d corner : corners) {
-        Translation2d worldCorner = center.plus(corner.rotateBy(rot));
-        if (rectangle.contains(worldCorner)) {
-          return true;
-        }
-      }
-
-      if (rectangle.contains(center)) {
-        return true;
-      }
-
-      if (target.contains(rectangle.getCenter().getTranslation())) {
+      if (!separated(rectangle, target) && !separated(target, rectangle)) {
         return true;
       }
     }
-
     return false;
+  }
+
+  /**
+   * Whether a line along one of the first rectangle's sides has the second rectangle entirely on its
+   * far side. Two rectangles are apart exactly when this is true for either one.
+   */
+  private static boolean separated(Rectangle2d first, Rectangle2d second) {
+    Transform2d offset = second.getCenter().minus(first.getCenter());
+    double cos = Math.abs(offset.getRotation().getCos());
+    double sin = Math.abs(offset.getRotation().getSin());
+    // How far the second rectangle reaches from its own center along the first one's axes
+    double xReach = (second.getXWidth() * cos + second.getYWidth() * sin) / 2.0;
+    double yReach = (second.getXWidth() * sin + second.getYWidth() * cos) / 2.0;
+    return Math.abs(offset.getX()) > first.getXWidth() / 2.0 + xReach
+        || Math.abs(offset.getY()) > first.getYWidth() / 2.0 + yReach;
   }
 
   /**
@@ -198,32 +184,15 @@ public class GeometryUtil {
    * @return The poses from the rectangle2d
    */
   public static Pose2d[] rectanglePose2ds(Rectangle2d rectangle2d) {
-    Pose2d[] poses = new Pose2d[5];
-    poses[0] =
-        rectangle2d
-            .getCenter()
-            .transformBy(
-                new Transform2d(
-                    rectangle2d.getXWidth(), rectangle2d.getYWidth(), new Rotation2d()));
-    poses[1] =
-        rectangle2d
-            .getCenter()
-            .transformBy(
-                new Transform2d(
-                    -rectangle2d.getXWidth(), rectangle2d.getYWidth(), new Rotation2d()));
-    poses[2] =
-        rectangle2d
-            .getCenter()
-            .transformBy(
-                new Transform2d(
-                    -rectangle2d.getXWidth(), -rectangle2d.getYWidth(), new Rotation2d()));
-    poses[3] =
-        rectangle2d
-            .getCenter()
-            .transformBy(
-                new Transform2d(
-                    rectangle2d.getXWidth(), -rectangle2d.getYWidth(), new Rotation2d()));
-    poses[4] = rectangle2d.getCenter();
-    return poses;
+    Pose2d center = rectangle2d.getCenter();
+    double x = rectangle2d.getXWidth() / 2.0;
+    double y = rectangle2d.getYWidth() / 2.0;
+    return new Pose2d[] {
+      center.transformBy(toTransform2d(x, y)),
+      center.transformBy(toTransform2d(-x, y)),
+      center.transformBy(toTransform2d(-x, -y)),
+      center.transformBy(toTransform2d(x, -y)),
+      center
+    };
   }
 }
