@@ -64,6 +64,9 @@ public class V3_HorseIntakeConstants {
   // Trigger-to-extension curve, 0 = linear, 1 = full S-curve (flat at the ends)
   public static final double TRIGGER_CURVE = 0;
 
+  /** How far the driver presses the trigger to take manual control, so noise at rest can't. */
+  public static final double MANUAL_EXTEND_TRIGGER_THRESHOLD = 0.1;
+
   public static final Map<ExtensionState, Setpoint<DistanceUnit>> LEFT_EXTENSION_STATES;
 
   public static final Map<ExtensionState, Setpoint<DistanceUnit>> RIGHT_EXTENSION_STATES;

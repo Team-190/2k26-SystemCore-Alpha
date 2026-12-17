@@ -377,7 +377,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .onFalse(stopShooter("driver-rightBumper-false"));
 
     driver
-        .rightTrigger(0.0)
+        .rightTrigger(V3_HorseIntakeConstants.MANUAL_EXTEND_TRIGGER_THRESHOLD)
         .onTrue(
             intake
                 .setExtensionState(ExtensionState.MANUAL_EXTEND)
