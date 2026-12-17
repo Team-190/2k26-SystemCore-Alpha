@@ -40,7 +40,8 @@ import org.wpilib.units.measure.Distance;
 
 public class V3_HorseRobotState {
   @Getter private static final Field fieldLayout;
-  @Getter private static Rotation2d cardinalDirection;
+  /** The field direction the driver's cardinal lock holds, picked by {@link #pickCardinalDirection}. */
+  @Getter private static Rotation2d cardinalDirection = Rotation2d.ZERO;
 
   private static double robotYawVelocity;
 
@@ -226,10 +227,6 @@ public class V3_HorseRobotState {
                 .minus(AllianceFlipUtil.apply(FieldConstants.Hub.topCenterPoint.toTranslation2d()))
                 .getNorm(),
             Meters);
-    cardinalDirection =
-        Rotation2d.fromRadians(
-            Math.round(V3_HorseRobotState.getHeading().getRadians() / (Math.PI / 2.0))
-                * (Math.PI / 2.0));
     Translation2d globalTranslation = getGlobalPose().getTranslation();
     Translation2d feedTranslation =
         globalTranslation.nearest(
@@ -282,6 +279,12 @@ public class V3_HorseRobotState {
   public static void addLocalizerVisionMeasurement(List<VisionPoseObservation> observations) {
     if (Math.abs(robotYawVelocity) <= Units.degreesToRadians(20.0))
       localization.addPoseObservations(observations);
+  }
+
+  /** Picks the multiple of 90 degrees nearest to the robot's heading as the cardinal direction. */
+  public static void pickCardinalDirection() {
+    cardinalDirection =
+        Rotation2d.fromRadians(Math.round(getHeading().getRadians() / (Math.PI / 2.0)) * (Math.PI / 2.0));
   }
 
   public static void resetPose(Pose2d pose) {

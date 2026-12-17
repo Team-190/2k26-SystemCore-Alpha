@@ -366,7 +366,14 @@ public class V3_HorseRobotContainer implements RobotContainer {
             .build()
             .withName("joystickDriveRotationLock"));
 
-    driver.leftTrigger().onTrue(Commands.runOnce(() -> {}).withName("cardinal-direction-set"));
+    // Picked once per press, so a hit can't change it. Runs while disabled in case the trigger is
+    // already held when the robot enables.
+    driver
+        .leftTrigger()
+        .onTrue(
+            Commands.runOnce(V3_HorseRobotState::pickCardinalDirection)
+                .ignoringDisable(true)
+                .withName("cardinal-direction-set"));
 
     driver
         .leftBumper()

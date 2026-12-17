@@ -113,6 +113,10 @@ public class HubActivePeriod {
 
   public static double getShiftTimeRemaining() {
     Shift shift = getCurrentShift();
+    if (shift == Shift.AUTO) {
+      // The match time is negative when there isn't one
+      return Math.max(0.0, MatchState.getMatchTime());
+    }
     return shift.ordinal() != shifts.length - 1
         ? shift.getDuration() - (getTeleopElapsed() - shift.getStartTime())
         : 0.0;
