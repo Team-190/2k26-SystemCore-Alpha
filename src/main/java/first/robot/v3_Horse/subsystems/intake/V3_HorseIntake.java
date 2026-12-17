@@ -31,6 +31,9 @@ public class V3_HorseIntake extends SubsystemBase {
   @Getter private RollerState rollerState;
   private boolean characterizing = false;
 
+  // While true, only stopping or re-zeroing the extensions can end homing early
+  private boolean homingExtensions = false;
+
   private final GenericRoller intakeRoller;
 
   public final HomingExtension leftExtension;
@@ -141,6 +144,7 @@ public class V3_HorseIntake extends SubsystemBase {
 
     Logger.recordOutput("Intake/Rollers/State", rollerState.toString());
     Logger.recordOutput("Intake/Extension/State", extensionState.toString());
+    Logger.recordOutput("Intake/Extension/Homing", homingExtensions);
     Logger.recordOutput("Intake/Extension/Trigger", triggerSupplier.getAsDouble());
   }
 
@@ -255,32 +259,33 @@ public class V3_HorseIntake extends SubsystemBase {
         });
   }
 
+  /**
+   * Changes the extension state, unless the extensions are homing.
+   *
+   * @return whether the state changed
+   */
+  private boolean requestExtensionState(ExtensionState state) {
+    if (homingExtensions) {
+      return false;
+    }
+    extensionState = state;
+    return true;
+  }
+
   public Command extend() {
-    return Commands.runOnce(
-        () -> {
-          extensionState = ExtensionState.INTAKE;
-        });
+    return Commands.runOnce(() -> requestExtensionState(ExtensionState.INTAKE));
   }
 
   public Command retract() {
-    return Commands.runOnce(
-        () -> {
-          extensionState = ExtensionState.STOW;
-        });
+    return Commands.runOnce(() -> requestExtensionState(ExtensionState.STOW));
   }
 
   public Command stowExtension() {
-    return Commands.runOnce(
-        () -> {
-          extensionState = ExtensionState.STOW;
-        });
+    return Commands.runOnce(() -> requestExtensionState(ExtensionState.STOW));
   }
 
   public Command setExtensionState(ExtensionState state) {
-    return Commands.runOnce(
-        () -> {
-          extensionState = state;
-        });
+    return Commands.runOnce(() -> requestExtensionState(state));
   }
 
   public Command setRollerState(RollerState state) {
@@ -291,10 +296,7 @@ public class V3_HorseIntake extends SubsystemBase {
   }
 
   public Command setManualExtendState() {
-    return Commands.runOnce(
-        () -> {
-          extensionState = ExtensionState.MANUAL_EXTEND;
-        });
+    return Commands.runOnce(() -> requestExtensionState(ExtensionState.MANUAL_EXTEND));
   }
 
   /**
@@ -311,13 +313,18 @@ public class V3_HorseIntake extends SubsystemBase {
   }
 
   /**
-   * Homes both extensions against their hard stops, then stows. If another control takes over, homing
-   * ends and leaves that control alone. If it is interrupted or times out, the extensions stop.
+   * Homes both extensions against their hard stops, then stows. Other extension controls are ignored
+   * until it ends, except {@link #stopExtensions()} and {@link #resetIntakeZeroPosition()}, which end
+   * it early. If it is interrupted or times out, the extensions stop.
    */
   public Command zeroExtensions() {
     return Commands.sequence(
             Commands.runOnce(() -> rollerState = RollerState.STOP),
-            Commands.runOnce(() -> extensionState = ExtensionState.ZERO),
+            Commands.runOnce(
+                () -> {
+                  homingExtensions = true;
+                  extensionState = ExtensionState.ZERO;
+                }),
             Commands.parallel(leftExtension.home(), rightExtension.home())
                 .until(() -> extensionState != ExtensionState.ZERO),
             Commands.runOnce(
@@ -328,6 +335,7 @@ public class V3_HorseIntake extends SubsystemBase {
                 }))
         .finallyDo(
             interrupted -> {
+              homingExtensions = false;
               // Not zeroed, so don't trust position control; stop driving into the hard stop.
               if (interrupted && extensionState == ExtensionState.ZERO) {
                 extensionState = ExtensionState.STOP;
@@ -352,7 +360,9 @@ public class V3_HorseIntake extends SubsystemBase {
   public Command slowMoveIn() {
     return Commands.runOnce(
         () -> {
-          extensionState = ExtensionState.SLOW_MOVE;
+          if (!requestExtensionState(ExtensionState.SLOW_MOVE)) {
+            return;
+          }
           leftExtension.setVoltageGoal(
               V3_HorseIntakeConstants.EXTENSION_SLOW_MOVE_VOLTAGE.times(-1));
           rightExtension.setVoltageGoal(
@@ -363,7 +373,9 @@ public class V3_HorseIntake extends SubsystemBase {
   public Command slowMoveOut() {
     return Commands.runOnce(
         () -> {
-          extensionState = ExtensionState.SLOW_MOVE;
+          if (!requestExtensionState(ExtensionState.SLOW_MOVE)) {
+            return;
+          }
           leftExtension.setVoltageGoal(V3_HorseIntakeConstants.EXTENSION_SLOW_MOVE_VOLTAGE);
           rightExtension.setVoltageGoal(V3_HorseIntakeConstants.EXTENSION_SLOW_MOVE_VOLTAGE);
         });
@@ -383,10 +395,10 @@ public class V3_HorseIntake extends SubsystemBase {
             Commands.runOnce(
                 () -> {
                   if (extensionState == ExtensionState.MANUAL_EXTEND
-                      || extensionState == ExtensionState.STOW) {
+                      || extensionState == ExtensionState.STOW
+                      || !requestExtensionState(ExtensionState.SQUISH)) {
                     return;
                   }
-                  extensionState = ExtensionState.SQUISH;
                   leftExtension.setVoltageGoal(Volts.of(-1));
                   rightExtension.setVoltageGoal(Volts.of(-1));
                 }),
