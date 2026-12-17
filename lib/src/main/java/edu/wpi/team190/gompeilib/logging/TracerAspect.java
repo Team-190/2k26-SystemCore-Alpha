@@ -10,16 +10,20 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.littletonrobotics.junction.Logger;
 
 /**
- * An AspectJ aspect that intercepts calls to methods annotated with @Tracer and logs their
- * execution time to AdvantageKit's logger. This is the core of the automatic profiling system.
+ * An AspectJ aspect that intercepts calls to methods annotated with @Trace and logs their
+ * execution time to AdvantageKit's logger. A method called more than once in a loop, on one object
+ * or several, logs the total for that loop. This is the core of the automatic profiling system.
  */
 @Aspect
 public class TracerAspect {
-  /** Log keys cached per join point so the hot path does no reflection or string building. */
-  private static final Map<JoinPoint.StaticPart, String> LOG_KEYS = new ConcurrentHashMap<>();
+  /** Totals cached per join point so the hot path does no reflection or string building. */
+  private static final Map<JoinPoint.StaticPart, LoopTotal> TOTALS = new ConcurrentHashMap<>();
+
+  /** The same totals by log key, so methods that share a key also share a total. */
+  private static final Map<String, LoopTotal> TOTALS_BY_KEY = new ConcurrentHashMap<>();
 
   /**
-   * This is the "advice" that runs "around" any method annotated with @Tracer.
+   * This is the "advice" that runs "around" any method annotated with @Trace.
    *
    * @param joinPoint The point in the code where the advice is being executed.
    * @return The return value of the original method.
@@ -31,16 +35,20 @@ public class TracerAspect {
     // AdvantageKit's LoggedRobot, so they would always measure 0.
     long startNanos = System.nanoTime();
 
-    // Proceed with the original method call
-    Object result = joinPoint.proceed();
+    try {
+      return joinPoint.proceed();
+    } finally {
+      double executionTimeMs = (System.nanoTime() - startNanos) / 1.0e6;
 
-    double executionTimeMs = (System.nanoTime() - startNanos) / 1.0e6;
+      // Log the loop's total so far, so the last call in the loop leaves the full total. The
+      // Logger's timestamp stays the same for the whole loop.
+      LoopTotal total = TOTALS.computeIfAbsent(joinPoint.getStaticPart(), TracerAspect::findTotal);
+      Logger.recordOutput(total.logKey, total.add(Logger.getTimestamp(), executionTimeMs));
+    }
+  }
 
-    // Log the result to AdvantageKit Logger under the "Tracer/" directory
-    String logKey = LOG_KEYS.computeIfAbsent(joinPoint.getStaticPart(), TracerAspect::buildLogKey);
-    Logger.recordOutput(logKey, executionTimeMs);
-
-    return result;
+  private static LoopTotal findTotal(JoinPoint.StaticPart staticPart) {
+    return TOTALS_BY_KEY.computeIfAbsent(buildLogKey(staticPart), LoopTotal::new);
   }
 
   private static String buildLogKey(JoinPoint.StaticPart staticPart) {

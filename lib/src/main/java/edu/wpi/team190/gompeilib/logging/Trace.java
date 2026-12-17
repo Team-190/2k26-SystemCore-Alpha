@@ -7,7 +7,7 @@ import java.lang.annotation.Target;
 
 /**
  * Marks a method to be profiled for execution time. The time spent inside any method with this
- * annotation will be automatically logged to AdvantageKit.
+ * annotation will be automatically logged to AdvantageKit, totaled over each loop.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

@@ -17,11 +17,10 @@ public class TestContractEnforcerTest {
   private static final Path MAIN_DIR = Path.of("src/main/java");
   private static final Path TEST_DIR = Path.of("src/test/java");
 
-  // Main files that are explicitly excluded from test mirroring (e.g., AspectJ aspects, unported
-  // legacy tracked in follow-up issues)
+  // Main files that are explicitly excluded from test mirroring (e.g., unported legacy
+  // tracked in follow-up issues)
   private static final Set<String> MIRROR_EXCLUDED_MAIN =
       Set.of(
-          "edu/wpi/team190/gompeilib/logging/TracerAspect.java",
           // CameraStaticLimelight and CameraMovingLimelight are tested in CameraLimelightTest until
           // refactored in #39
           "edu/wpi/team190/gompeilib/robot/subsystems/vision/camera/CameraStaticLimelight.java",
