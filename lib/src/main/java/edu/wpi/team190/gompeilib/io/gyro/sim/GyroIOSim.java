@@ -2,11 +2,14 @@ package edu.wpi.team190.gompeilib.io.gyro.sim;
 
 import static org.wpilib.units.Units.*;
 
+import org.littletonrobotics.junction.Logger;
+
 import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.io.gyro.inputs.GyroTelemetry;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.system.RobotController;
+import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 
@@ -50,7 +53,7 @@ public class GyroIOSim implements GyroIO {
     telemetry.quaternionW = Math.cos(yawRadians / 2.0);
     telemetry.quaternionZ = Math.sin(yawRadians / 2.0);
     telemetry.supplyVoltage = Volts.of(RobotController.getBatteryVoltage());
-    telemetry.odometryTimestamps = new double[] {RobotController.getTime() / 1e6};
+    telemetry.odometryTimestamps = new double[] {Timer.getTimestamp()};
     telemetry.odometryYawPositions = new Rotation2d[] {Rotation2d.fromRadians(yawRadians)};
   }
 }

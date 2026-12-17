@@ -74,6 +74,8 @@ public class PhoenixOdometryThreadTest extends GompeiLibTestBase {
 
     // Test register signal
     StatusSignal<Angle> mockSignal = mock(StatusSignal.class);
+    StatusSignal<Angle> copy = mock(StatusSignal.class);
+    when(mockSignal.clone()).thenReturn(copy);
     Queue<Double> signalQueue = thread.registerSignal(mockSignal);
     assertNotNull(signalQueue);
 
@@ -84,5 +86,33 @@ public class PhoenixOdometryThreadTest extends GompeiLibTestBase {
     // Test makeTimestampQueue
     Queue<Double> tsQueue = thread.makeTimestampQueue();
     assertNotNull(tsQueue);
+
+    // Without a Phoenix signal to wait for, the thread samples on its own period
+    try {
+      java.lang.reflect.Field signals =
+          PhoenixOdometryThread.class.getDeclaredField("phoenixSignals");
+      signals.setAccessible(true);
+      // The main loop refreshes the original, so the thread must not share it
+      assertArrayEquals(
+          new com.ctre.phoenix6.BaseStatusSignal[] {copy},
+          (com.ctre.phoenix6.BaseStatusSignal[]) signals.get(thread));
+      signals.set(thread, new com.ctre.phoenix6.BaseStatusSignal[0]);
+      double start = org.wpilib.system.Timer.getMonotonicTimestamp();
+      thread.start();
+      Double sampleTime = null;
+      for (int i = 0; i < 200 && sampleTime == null; i++) {
+        Thread.sleep(10);
+        sampleTime = tsQueue.poll();
+      }
+      assertNotNull(sampleTime);
+      assertEquals(start, sampleTime, 5.0);
+
+      // Later tests start their own thread
+      java.lang.reflect.Field instance = PhoenixOdometryThread.class.getDeclaredField("instance");
+      instance.setAccessible(true);
+      instance.set(null, null);
+    } catch (ReflectiveOperationException | InterruptedException e) {
+      fail(e);
+    }
   }
 }

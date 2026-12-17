@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.wpilib.system.Notifier;
 import org.wpilib.system.RobotController;
+import org.wpilib.system.Timer;
 
 /**
  * A TalonFX running in Phoenix6 simulation, its rotor driven by a {@link MechanismSim}. Phoenix6
@@ -113,7 +114,7 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX {
   }
 
   private static void simulateAll() {
-    double now = RobotController.getTime() / 1e6;
+    double now = Timer.getMonotonicTimestamp();
     double dt = Double.isNaN(lastSimTimeSeconds) ? SIM_PERIOD_SECONDS : now - lastSimTimeSeconds;
     lastSimTimeSeconds = now;
     if (dt <= 0) {

@@ -49,7 +49,9 @@ import java.util.Map;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
+import org.wpilib.command2.Subsystem;
 import org.wpilib.command2.button.CommandNiDsXboxController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -117,6 +119,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
                       V3_HorseConstants.DRIVE_CONFIG.backRight(), odometryThread),
                   V3_HorseRobotState::getGlobalPose,
                   V3_HorseRobotState::resetPose);
+          updateStateAfterDrive();
           rollerFloor = new V3_HorseRollerFloor(MotorIOTalonFX.FACTORY);
           intake =
               new V3_HorseIntake(
@@ -164,6 +167,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
                       V3_HorseConstants.DRIVE_CONFIG.backRight(), V3_HorseConstants.DRIVE_CONFIG),
                   V3_HorseRobotState::getGlobalPose,
                   V3_HorseRobotState::resetPose);
+          updateStateAfterDrive();
           rollerFloor =
               new V3_HorseRollerFloor(
                   MotorIOSim.factory(
@@ -221,6 +225,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
               SwerveModuleHardware.REPLAY,
               V3_HorseRobotState::getGlobalPose,
               V3_HorseRobotState::resetPose);
+      updateStateAfterDrive();
     }
     if (rollerFloor == null) {
       rollerFloor = new V3_HorseRollerFloor(MotorIO.REPLAY_FACTORY);
@@ -494,14 +499,27 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .onFalse(intake.stopExtensions().withName("operator-rightStick-false"));
   }
 
+  /**
+   * Updates the robot state between the drive's periodic and everything that uses the pose. Subsystems
+   * run in the order they register, so call this right after creating the drive.
+   */
+  private void updateStateAfterDrive() {
+    CommandScheduler.getInstance()
+        .registerSubsystem(
+            new Subsystem() {
+              @Override
+              public void periodic() {
+                V3_HorseRobotState.periodic(drive.getYawVelocity(), drive.getOdometrySamples());
+              }
+            });
+  }
+
   private Command stopShooter(String name) {
     return V3_HorseCompositeCommands.stopShooter(rollerFloor, shooter).withName(name);
   }
 
   @Override
   public void robotPeriodic() {
-    V3_HorseRobotState.periodic(
-        drive.getRawGyroRotation(), drive.getYawVelocity(), drive.getModulePositions(), drive);
     Logger.recordOutput(
         "Mechanism3D",
         V3_HorseMechanism3D.getPoses(intake.getExtensionPosition(), shooter.getHoodAngle()));

@@ -23,7 +23,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.DoubleSupplier;
-import org.wpilib.system.RobotController;
+import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 
 /**
@@ -68,7 +68,10 @@ public class PhoenixOdometryThread extends Thread {
     }
   }
 
-  /** Registers a Phoenix signal to be read from the thread. */
+  /**
+   * Registers a Phoenix signal to be read from the thread. The thread reads its own copy, because
+   * signals aren't thread-safe and the main loop refreshes the original.
+   */
   public Queue<Double> registerSignal(StatusSignal<Angle> signal) {
     Queue<Double> queue = new ArrayBlockingQueue<>(20);
     signalsLock.lock();
@@ -76,7 +79,7 @@ public class PhoenixOdometryThread extends Thread {
     try {
       BaseStatusSignal[] newSignals = new BaseStatusSignal[phoenixSignals.length + 1];
       System.arraycopy(phoenixSignals, 0, newSignals, 0, phoenixSignals.length);
-      newSignals[phoenixSignals.length] = signal;
+      newSignals[phoenixSignals.length] = signal.clone();
       phoenixSignals = newSignals;
       phoenixQueues.add(queue);
     } finally {
@@ -137,10 +140,11 @@ public class PhoenixOdometryThread extends Thread {
       // Save new data to queues
       driveConstants.reentrantLock.lock();
       try {
-        // Sample timestamp is current FPGA time minus average CAN latency
+        // Sample timestamp is the current time minus the average CAN latency
         //     Default timestamps from Phoenix are NOT compatible with
-        //     FPGA timestamps, this solution is imperfect but close
-        double timestamp = RobotController.getTime() / 1e6;
+        //     WPILib timestamps, this solution is imperfect but close
+        // Not getTimestamp(), which AdvantageKit freezes at the start of each robot loop
+        double timestamp = Timer.getMonotonicTimestamp();
         double totalLatency = 0.0;
         for (BaseStatusSignal signal : phoenixSignals) {
           totalLatency += signal.getTimestamp().getLatency();

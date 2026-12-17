@@ -15,6 +15,7 @@ import org.wpilib.networktables.DoubleArrayPublisher;
 import org.wpilib.networktables.IntegerPublisher;
 import org.wpilib.networktables.NetworkTable;
 import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.system.Timer;
 
 public class CameraIOGompeiVisionTest {
 
@@ -91,6 +92,9 @@ public class CameraIOGompeiVisionTest {
     assertEquals(60.0, inputs.captureFPS);
     assertEquals(55.0, inputs.processingFPS);
     assertTrue(inputs.frames.length >= 1);
+    // In seconds, on the robot's clock
+    assertEquals(
+        Timer.getMonotonicTimestamp(), inputs.timestamps[inputs.timestamps.length - 1], 5.0);
     assertArrayEquals(new double[] {1.0, 2.0, 3.0}, inputs.frames[inputs.frames.length - 1]);
   }
 }

@@ -66,7 +66,8 @@ public class CameraIOGompeiVision implements CameraIO {
     inputs.timestamps = new double[aprilTagQueue.length];
     inputs.frames = new double[aprilTagQueue.length][];
     for (int i = 0; i < aprilTagQueue.length; i++) {
-      inputs.timestamps[i] = aprilTagQueue[i].timestamp / 1000000.0;
+      // NetworkTables timestamps are in nanoseconds
+      inputs.timestamps[i] = aprilTagQueue[i].timestamp / 1.0e9;
       inputs.frames[i] = aprilTagQueue[i].value;
     }
     inputs.captureFPS = captureFPSAprilTagSubscriber.get();

@@ -34,6 +34,7 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.trajectory.ExponentialProfile;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import org.wpilib.system.RobotController;
+import org.wpilib.system.Timer;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularAccelerationUnit;
 import org.wpilib.units.AngularVelocityUnit;
@@ -477,7 +478,7 @@ public class MotorIOSim implements MotorIO {
     telemetry.closedLoop.closedLoopOutput = output;
     telemetry.closedLoop.profileRunning = profileRunning;
     telemetry.closedLoop.profileAtTarget = profileAtTarget;
-    telemetry.status.odometryTimestamps = new double[] {RobotController.getTime() / 1e6};
+    telemetry.status.odometryTimestamps = new double[] {Timer.getTimestamp()};
     telemetry.status.odometryPositions = new Angle[] {position};
   }
 

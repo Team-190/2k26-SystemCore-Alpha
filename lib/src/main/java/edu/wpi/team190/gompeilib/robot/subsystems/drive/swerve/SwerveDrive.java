@@ -19,6 +19,7 @@ import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.logging.Trace;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -63,6 +64,10 @@ public class SwerveDrive extends SubsystemBase {
   private final SwerveDriveKinematics kinematics;
   @Getter private Rotation2d rawGyroRotation;
   private final SwerveModulePosition[] lastModulePositions;
+
+  /** The odometry samples that arrived since the last loop, oldest first. */
+  @Getter private List<OdometrySample> odometrySamples = List.of();
+
   @Getter private ChassisVelocities measuredChassisVelocities;
 
   private final Supplier<Pose2d> robotPoseSupplier;
@@ -213,6 +218,7 @@ public class SwerveDrive extends SubsystemBase {
     double[] sampleTimestamps =
         modules[0].getOdometryTimestamps(); // All signals are sampled together
     int sampleCount = sampleTimestamps.length;
+    List<OdometrySample> samples = new ArrayList<>(sampleCount);
     for (int i = 0; i < sampleCount; i++) {
       // Read wheel positions and deltas from each module
       SwerveModulePosition[] modulePositions = new SwerveModulePosition[4];
@@ -238,6 +244,7 @@ public class SwerveDrive extends SubsystemBase {
         Twist2d twist = kinematics.toTwist2d(moduleDeltas);
         rawGyroRotation = rawGyroRotation.plus(new Rotation2d(twist.dtheta));
       }
+      samples.add(new OdometrySample(sampleTimestamps[i], rawGyroRotation, modulePositions));
 
       ChassisVelocities chassisSpeeds = kinematics.toChassisVelocities(getModuleStates());
       measuredChassisVelocities = chassisSpeeds;
@@ -247,6 +254,7 @@ public class SwerveDrive extends SubsystemBase {
       filteredX = xFilter.calculate(rawFieldRelativeVelocity.getX());
       filteredY = yFilter.calculate(rawFieldRelativeVelocity.getY());
     }
+    odometrySamples = List.copyOf(samples);
   }
 
   /**

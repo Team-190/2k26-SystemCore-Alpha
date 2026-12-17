@@ -5,7 +5,7 @@ import static org.wpilib.units.Units.*;
 import edu.wpi.team190.gompeilib.localization.FieldZone;
 import edu.wpi.team190.gompeilib.localization.Localization;
 import edu.wpi.team190.gompeilib.logging.Trace;
-import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDrive;
+import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.OdometrySample;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.data.VisionPoseObservation;
 import edu.wpi.team190.gompeilib.tuning.GompeiTunables;
 import first.robot.FieldConstants;
@@ -25,7 +25,6 @@ import org.wpilib.math.geometry.*;
 import org.wpilib.math.interpolation.InterpolatingTreeMap;
 import org.wpilib.math.interpolation.Interpolator;
 import org.wpilib.math.interpolation.InverseInterpolator;
-import org.wpilib.math.kinematics.SwerveModulePosition;
 import org.wpilib.math.shape.Rectangle2d;
 import org.wpilib.math.util.Units;
 import org.wpilib.networktables.DoubleArrayPublisher;
@@ -34,7 +33,6 @@ import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.NetworkTablesJNI;
 import org.wpilib.networktables.StringPublisher;
 import org.wpilib.networktables.StructArrayPublisher;
-import org.wpilib.system.Timer;
 import org.wpilib.tunable.Tunable;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
@@ -206,14 +204,13 @@ public class V3_HorseRobotState {
   }
 
   @Trace
-  public static void periodic(
-      Rotation2d robotHeading,
-      double robotYawVelocity,
-      SwerveModulePosition[] modulePositions,
-      SwerveDrive drive) {
+  public static void periodic(double robotYawVelocity, List<OdometrySample> odometrySamples) {
     V3_HorseRobotState.robotYawVelocity = robotYawVelocity;
 
-    localization.addOdometryObservation(Timer.getTimestamp(), robotHeading, modulePositions);
+    for (OdometrySample sample : odometrySamples) {
+      localization.addOdometryObservation(
+          sample.timestamp(), sample.heading(), sample.modulePositions());
+    }
 
     Pose2d robotHubZonePose = getHubZonePose();
 
