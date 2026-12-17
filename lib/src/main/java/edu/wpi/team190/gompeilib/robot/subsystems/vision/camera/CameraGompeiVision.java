@@ -23,6 +23,14 @@ import org.wpilib.system.Timer;
 
 @ExtensionMethod(GeometryUtil.class)
 public class CameraGompeiVision extends Camera {
+  /** How many values a frame has before its tags, when it reports one pose or two. */
+  private static final int ONE_POSE_HEADER_LENGTH = 9;
+
+  private static final int TWO_POSE_HEADER_LENGTH = 17;
+
+  /** How many values each tag has. */
+  private static final int TAG_LENGTH = 10;
+
   private final GompeiVisionIOInputsAutoLogged inputs;
   private final CameraIOGompeiVision io;
 
@@ -33,7 +41,10 @@ public class CameraGompeiVision extends Camera {
 
   @Getter private final String name;
 
+  /** The field poses of every tag used in the latest loop. */
   @Getter private final List<Pose3d> allTagPoses;
+
+  /** The latest loop's newest accepted robot pose, or zero if it had none. */
   @Getter private Pose2d robotPose;
 
   private final TimeInterpolatableBuffer<Rotation2d> robotRotationBuffer =
@@ -93,6 +104,13 @@ public class CameraGompeiVision extends Camera {
         continue;
       }
 
+      int poseCount = (int) values[0];
+      int headerLength = poseCount == 1 ? ONE_POSE_HEADER_LENGTH : TWO_POSE_HEADER_LENGTH;
+      if ((poseCount == 1 || poseCount == 2) && values.length < headerLength) {
+        DriverStationBackend.reportWarning(name + " sent a frame that was cut off", false);
+        continue;
+      }
+
       Pose3d cameraPose = null;
       Pose2d robotPose = null;
       Pose3d robotPose3d = null;
@@ -100,7 +118,7 @@ public class CameraGompeiVision extends Camera {
           new Transform3d(realTimeCameraPose.getTranslation(), realTimeCameraPose.getRotation())
               .inverse();
 
-      switch ((int) values[0]) {
+      switch (poseCount) {
         case 1:
           // One pose
           cameraPose =
@@ -175,12 +193,38 @@ public class CameraGompeiVision extends Camera {
         continue;
       }
 
-      // Get tag poses and update last detection times
+      // Read each tag's 10 values: the ID, 4 corner pairs, then the distance. Tags that aren't on the
+      // field map are ignored.
       List<Pose3d> tagPoses = new ArrayList<>();
-      for (int j = (values[0] == 1 ? 9 : 17); j < values.length; j += 10) {
-        int tagId = (int) values[j];
+      Set<Integer> tagIds = new HashSet<>();
+      for (int index = headerLength; index + TAG_LENGTH <= values.length; index += TAG_LENGTH) {
+        int tagId = (int) values[index];
         Optional<Pose3d> tagPose = aprilTagFieldLayoutSupplier.get().getTagPose(tagId);
-        tagPose.ifPresent(tagPoses::add);
+        if (tagPose.isEmpty()) {
+          continue;
+        }
+
+        double[] tx = new double[4];
+        double[] ty = new double[4];
+        for (int j = 0; j < 4; j++) {
+          tx[j] = values[index + 1 + (2 * j)];
+          ty[j] = values[index + 1 + (2 * j) + 1];
+        }
+        double distance = values[index + 9];
+
+        tagPoses.add(tagPose.get());
+        tagIds.add(tagId);
+        multiTxTyObservationList.add(
+            new VisionMultiTxTyObservation(tagId, tx, ty, distance, timestamp, cameraPose));
+      }
+
+      // Optional debug check
+      if ((values.length - headerLength) % TAG_LENGTH != 0) {
+        System.out.println(
+            "[WARN] Observation array not multiple of 10! Length="
+                + values.length
+                + " start="
+                + headerLength);
       }
 
       // Skip observation if no tags resolve
@@ -189,7 +233,8 @@ public class CameraGompeiVision extends Camera {
       }
 
       int totalTargets = tagPoses.size();
-      Set<Integer> tagIds = new HashSet<>();
+      allTagPoses.addAll(tagPoses);
+      this.robotPose = robotPose;
 
       // Calculate average distance to solved field-space cameraPose
       double totalDistance = 0.0;
@@ -197,44 +242,6 @@ public class CameraGompeiVision extends Camera {
         totalDistance += tagPose.getTranslation().getDistance(cameraPose.getTranslation());
       }
       double averageDistance = totalDistance / tagPoses.size();
-
-      // --- Parse tag angle + distance data ---
-      int tagEstimationDataEndIndex = (int) values[0] == 1 ? 8 : 16;
-      int indexCounter = 0;
-
-      // Step through each 10-value chunk safely
-      for (int index = tagEstimationDataEndIndex + 1; index + 9 < values.length; index += 10) {
-        int tagId = (int) values[index];
-        double[] tx = new double[4];
-        double[] ty = new double[4];
-
-        // Read 4 corner pairs using corner index j
-        for (int j = 0; j < 4; j++) {
-          tx[j] = values[index + 1 + (2 * j)];
-          ty[j] = values[index + 1 + (2 * j) + 1];
-        }
-
-        double distance = values[index + 9];
-
-        // Store data
-        if (indexCounter < totalTargets) {
-          indexCounter++;
-          multiTxTyObservationList.add(
-              new VisionMultiTxTyObservation(tagId, tx, ty, distance, timestamp, cameraPose));
-          tagIds.add(tagId);
-        } else {
-          System.out.println("[WARN] More tag data than expected: indexCounter=" + indexCounter);
-        }
-      }
-
-      // Optional debug check
-      if ((values.length - (tagEstimationDataEndIndex + 1)) % 10 != 0) {
-        System.out.println(
-            "[WARN] Observation array not multiple of 10! Length="
-                + values.length
-                + " start="
-                + (tagEstimationDataEndIndex + 1));
-      }
 
       double xyStdevCoeff;
       double thetaStdev;

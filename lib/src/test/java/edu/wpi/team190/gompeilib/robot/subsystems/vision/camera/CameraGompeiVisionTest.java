@@ -880,4 +880,131 @@ public class CameraGompeiVisionTest {
       assertTrue(poses.isEmpty());
     }
   }
+
+  private static final double[] CORNERS_AND_DISTANCE = {.1, .2, .3, .4, .5, .6, .7, .8, 2.0};
+
+  /** A frame with one camera pose at (x, 2), then a chunk for each tag. */
+  private static double[] onePoseFrame(double x, int... tagIds) {
+    double[] frame = new double[9 + 10 * tagIds.length];
+    System.arraycopy(new double[] {1, 0, x, 2, 0, 1, 0, 0, 0}, 0, frame, 0, 9);
+    for (int i = 0; i < tagIds.length; i++) {
+      frame[9 + 10 * i] = tagIds[i];
+      System.arraycopy(CORNERS_AND_DISTANCE, 0, frame, 10 + 10 * i, 9);
+    }
+    return frame;
+  }
+
+  private static void sendFrames(CameraIOGompeiVision io, double[]... frames) {
+    doAnswer(
+            invocation -> {
+              CameraIO.GompeiVisionIOInputs inputs = invocation.getArgument(0);
+              inputs.timestamps = new double[frames.length];
+              java.util.Arrays.fill(inputs.timestamps, 1.0);
+              inputs.frames = frames;
+              return null;
+            })
+        .when(io)
+        .updateInputs(any(CameraIO.GompeiVisionIOInputs.class));
+  }
+
+  private static CameraGompeiVision simpleCamera(
+      CameraIOGompeiVision io,
+      List<VisionPoseObservation> poses,
+      List<VisionMultiTxTyObservation> txtys) {
+    VisionConstants.GompeiVisionConfig config =
+        VisionConstants.GompeiVisionConfig.builder()
+            .key("gompei-simple")
+            .cameraType(CameraType.THRIFTYCAM)
+            .cameraMatrix(new Matrix<>(new SimpleMatrix(3, 3)))
+            .distortionCoefficients(new Matrix<>(new SimpleMatrix(5, 1)))
+            .singletagXYStdev(0.1)
+            .thetaStdev(0.2)
+            .multitagXYStdev(0.01)
+            .robotRelativePose(Pose3d.ZERO)
+            .build();
+    var rotation = new org.wpilib.math.geometry.Rotation3d();
+    Field layout =
+        new Field(
+            null,
+            null,
+            null,
+            null,
+            16.0,
+            8.0,
+            null,
+            List.of(
+                new FieldTag(1, new Pose3d(5.0, 2.0, 0.0, rotation)),
+                new FieldTag(2, new Pose3d(6.0, 2.0, 0.0, rotation))));
+    return new CameraGompeiVision(
+        io,
+        config,
+        () -> layout,
+        0.5,
+        () -> Pose2d.ZERO,
+        List.of(poses::addAll),
+        List.of(txtys::addAll));
+  }
+
+  @Test
+  public void testCutOffFramesAreSkipped() {
+    CameraIOGompeiVision io = mock(CameraIOGompeiVision.class);
+    List<VisionPoseObservation> poses = new ArrayList<>();
+    try (MockedStatic<Logger> _ = mockStatic(Logger.class);
+        MockedStatic<DriverStationBackend> _ = mockStatic(DriverStationBackend.class)) {
+      CameraGompeiVision camera = simpleCamera(io, poses, new ArrayList<>());
+      double[] onePose = onePoseFrame(1.0, 1);
+      double[] twoPoses = new double[17];
+      twoPoses[0] = 2;
+
+      // Cut off at every length inside the header; the good frame after them still counts
+      for (int length = 1; length < 17; length++) {
+        poses.clear();
+        sendFrames(
+            io,
+            java.util.Arrays.copyOf(onePose, Math.min(length, 8)),
+            java.util.Arrays.copyOf(twoPoses, length),
+            onePose);
+        assertDoesNotThrow(camera::periodic);
+        assertEquals(1, poses.size());
+      }
+
+      // Cut off partway through the second tag: only the whole one counts
+      poses.clear();
+      sendFrames(io, java.util.Arrays.copyOf(onePoseFrame(1.0, 1, 2), 24));
+      camera.periodic();
+      assertEquals(java.util.Set.of(1), poses.get(0).tagIds());
+    }
+  }
+
+  @Test
+  public void testUnknownTagsDoNotReplaceKnownOnes() {
+    CameraIOGompeiVision io = mock(CameraIOGompeiVision.class);
+    List<VisionPoseObservation> poses = new ArrayList<>();
+    List<VisionMultiTxTyObservation> txtys = new ArrayList<>();
+    try (MockedStatic<Logger> _ = mockStatic(Logger.class)) {
+      CameraGompeiVision camera = simpleCamera(io, poses, txtys);
+      sendFrames(io, onePoseFrame(1.0, 99, 1, 2));
+      camera.periodic();
+      assertEquals(java.util.Set.of(1, 2), poses.get(0).tagIds());
+      assertEquals(
+          List.of(1, 2), txtys.stream().map(VisionMultiTxTyObservation::tagId).toList());
+    }
+  }
+
+  @Test
+  public void testReportsTheLatestRobotAndTagPoses() {
+    CameraIOGompeiVision io = mock(CameraIOGompeiVision.class);
+    try (MockedStatic<Logger> _ = mockStatic(Logger.class)) {
+      CameraGompeiVision camera = simpleCamera(io, new ArrayList<>(), new ArrayList<>());
+      sendFrames(io, onePoseFrame(1.0, 1), onePoseFrame(3.0, 2));
+      camera.periodic();
+      assertEquals(new Pose2d(3.0, 2.0, Rotation2d.ZERO), camera.getRobotPose());
+      assertEquals(List.of(5.0, 6.0), camera.getAllTagPoses().stream().map(Pose3d::getX).toList());
+
+      sendFrames(io);
+      camera.periodic();
+      assertEquals(Pose2d.ZERO, camera.getRobotPose());
+      assertTrue(camera.getAllTagPoses().isEmpty());
+    }
+  }
 }
