@@ -107,7 +107,7 @@ public enum CameraType {
     private static final Angle VERTICAL_FOV = Degrees.of(46.2);
     private static final double MEGATAG_XY_STANDARD_DEVIATION_COEFFICIENT = 0.05;
     private static final double MEGATAG_THETA_STANDARD_DEVIATION_COEFFICIENT = 10;
-    private static final double MEGATAG_2_XY_STANDARD_DEVIATION_COEFFICIENT = 0.00015;
+    private static final double MEGATAG_2_XY_STANDARD_DEVIATION_COEFFICIENT = 0.05;
   }
 
   private static class ThriftyCamConstants {
