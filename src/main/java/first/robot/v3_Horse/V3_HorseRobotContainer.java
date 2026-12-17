@@ -268,7 +268,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
   private void configureAutos() {
 
     NamedCommands.registerCommand("INTAKE", V3_HorseCompositeCommands.intakeCollect(intake));
-    NamedCommands.registerCommand("STOP_INTAKE", intake.setRollerState(RollerState.IDLE));
+    NamedCommands.registerCommand("STOP_INTAKE", intake.stopRollers());
 
     autoChooser.add(
         "Back up and shoot",
