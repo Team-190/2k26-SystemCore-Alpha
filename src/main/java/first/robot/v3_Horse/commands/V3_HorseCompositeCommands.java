@@ -103,8 +103,8 @@ public class V3_HorseCompositeCommands {
   }
 
   /**
-   * Spins up for a fixed shot, then runs the roller floor once the shooter is ready. Doesn't turn the
-   * robot or check where it's facing: the driver aims.
+   * Spins up for a fixed shot, then runs the roller floor once the shooter is ready. Doesn't turn
+   * the robot or check where it's facing: the driver aims.
    */
   public static Command fixedShotCommand(
       V3_HorseRollerFloor rollerFloor,

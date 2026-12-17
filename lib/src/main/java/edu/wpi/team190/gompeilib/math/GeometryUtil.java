@@ -149,8 +149,8 @@ public class GeometryUtil {
   }
 
   /**
-   * Whether a line along one of the first rectangle's sides has the second rectangle entirely on its
-   * far side. Two rectangles are apart exactly when this is true for either one.
+   * Whether a line along one of the first rectangle's sides has the second rectangle entirely on
+   * its far side. Two rectangles are apart exactly when this is true for either one.
    */
   private static boolean separated(Rectangle2d first, Rectangle2d second) {
     Transform2d offset = second.getCenter().minus(first.getCenter());

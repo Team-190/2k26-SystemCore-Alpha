@@ -12,8 +12,8 @@ public interface EncoderSeedable extends Mechanism {
   EncoderSeed encoderSeed();
 
   /**
-   * Resets the motors' position to the absolute encoder's latest reading. If the encoder
-   * isn't connected, reports an error and leaves the position alone.
+   * Resets the motors' position to the absolute encoder's latest reading. If the encoder isn't
+   * connected, reports an error and leaves the position alone.
    *
    * @return whether the position was seeded
    */

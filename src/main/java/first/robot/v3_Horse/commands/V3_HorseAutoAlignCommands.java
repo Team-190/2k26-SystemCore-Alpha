@@ -35,7 +35,8 @@ public class V3_HorseAutoAlignCommands extends Command {
    * Creates a new AutoAlignCommand.
    *
    * @param drive The swerve drive subsystem on which this command will run
-   * @param targetPose The pose to which the robot will attempt to align, read when the command starts
+   * @param targetPose The pose to which the robot will attempt to align, read when the command
+   *     starts
    * @param valid A boolean supplier that returns true when auto aligning is possible (e.g. when
    *     tags are visible)
    * @param robotPose A supplier that returns the robot's current pose
@@ -151,8 +152,8 @@ public class V3_HorseAutoAlignCommands extends Command {
   }
 
   /**
-   * Returns the velocity that follows the profile: the profile's planned velocity, plus a correction
-   * for how far the robot is from where the profile says it should be.
+   * Returns the velocity that follows the profile: the profile's planned velocity, plus a
+   * correction for how far the robot is from where the profile says it should be.
    */
   private static double calculate(
       ProfiledPIDController controller, double goal, double measurement) {

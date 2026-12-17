@@ -507,8 +507,8 @@ public class V3_HorseRobotContainer implements RobotContainer {
   }
 
   /**
-   * Updates the robot state between the drive's periodic and everything that uses the pose. Subsystems
-   * run in the order they register, so call this right after creating the drive.
+   * Updates the robot state between the drive's periodic and everything that uses the pose.
+   * Subsystems run in the order they register, so call this right after creating the drive.
    */
   private void updateStateAfterDrive() {
     CommandScheduler.getInstance()

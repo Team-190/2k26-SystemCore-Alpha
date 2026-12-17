@@ -87,10 +87,7 @@ public class GenericHoodTest extends GompeiLibTestBase {
   public void testIsAnArmThatHomes() {
     CurrentHoming.Config<AngleUnit> homing =
         new CurrentHoming.Config<>(
-            CurrentHoming.Output.volts(Volts.of(-1)),
-            Amps.of(40),
-            Seconds.of(0),
-            Degrees.of(0));
+            CurrentHoming.Output.volts(Volts.of(-1)), Amps.of(40), Seconds.of(0), Degrees.of(0));
     GenericHood hood = hood(homing);
 
     assertInstanceOf(HomingArm.class, hood);

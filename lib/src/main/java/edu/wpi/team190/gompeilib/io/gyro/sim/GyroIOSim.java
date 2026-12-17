@@ -2,8 +2,6 @@ package edu.wpi.team190.gompeilib.io.gyro.sim;
 
 import static org.wpilib.units.Units.*;
 
-import org.littletonrobotics.junction.Logger;
-
 import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.io.gyro.inputs.GyroTelemetry;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;

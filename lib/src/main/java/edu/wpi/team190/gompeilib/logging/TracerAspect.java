@@ -10,9 +10,9 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.littletonrobotics.junction.Logger;
 
 /**
- * An AspectJ aspect that intercepts calls to methods annotated with @Trace and logs their
- * execution time to AdvantageKit's logger. A method called more than once in a loop, on one object
- * or several, logs the total for that loop. This is the core of the automatic profiling system.
+ * An AspectJ aspect that intercepts calls to methods annotated with @Trace and logs their execution
+ * time to AdvantageKit's logger. A method called more than once in a loop, on one object or
+ * several, logs the total for that loop. This is the core of the automatic profiling system.
  */
 @Aspect
 public class TracerAspect {

@@ -277,8 +277,8 @@ public class SwerveDrive extends SubsystemBase {
    * Runs the drive at the desired velocity, with a feedforward that pushes each wheel with a force.
    *
    * @param speeds robot-relative velocity, in meters and radians per second
-   * @param forces the robot-relative force from each wheel, in newtons: front left, front right, back
-   *     left, back right
+   * @param forces the robot-relative force from each wheel, in newtons: front left, front right,
+   *     back left, back right
    */
   @Trace
   public void runVelocityTorque(ChassisVelocities speeds, List<Vector<N2>> forces) {
@@ -298,8 +298,7 @@ public class SwerveDrive extends SubsystemBase {
           VecBuilder.fill(setpointStates[i].angle.getCos(), setpointStates[i].angle.getSin());
       setpointTorques[i] =
           new SwerveModuleVelocity(
-              forces.get(i).dot(wheelDirection)
-                  * driveConstants.driveConfig.wheelRadiusMeters(),
+              forces.get(i).dot(wheelDirection) * driveConstants.driveConfig.wheelRadiusMeters(),
               setpointStates[i].angle);
 
       setpointStates[i] = setpointStates[i].optimize(modules[i].getAngle());

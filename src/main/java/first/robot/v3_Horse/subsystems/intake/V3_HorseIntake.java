@@ -313,9 +313,9 @@ public class V3_HorseIntake extends SubsystemBase {
   }
 
   /**
-   * Homes both extensions against their hard stops, then stows. Other extension controls are ignored
-   * until it ends, except {@link #stopExtensions()} and {@link #resetIntakeZeroPosition()}, which end
-   * it early. If it is interrupted or times out, the extensions stop.
+   * Homes both extensions against their hard stops, then stows. Other extension controls are
+   * ignored until it ends, except {@link #stopExtensions()} and {@link #resetIntakeZeroPosition()},
+   * which end it early. If it is interrupted or times out, the extensions stop.
    */
   public Command zeroExtensions() {
     return Commands.sequence(

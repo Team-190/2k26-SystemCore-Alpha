@@ -315,7 +315,8 @@ public class CurrentHomingTest extends GompeiLibTestBase {
         () -> new CurrentHoming<DistanceUnit>(core, position, voltage, current, null));
     assertThrows(
         NullPointerException.class,
-        () -> new CurrentHoming.Config<DistanceUnit>(null, Amps.of(1), Seconds.of(0), Meters.of(0)));
+        () ->
+            new CurrentHoming.Config<DistanceUnit>(null, Amps.of(1), Seconds.of(0), Meters.of(0)));
     assertThrows(
         NullPointerException.class,
         () ->

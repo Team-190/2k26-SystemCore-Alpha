@@ -183,7 +183,9 @@ public class V3_HorseShooterConstants {
           Seconds.of(0.15),
           Degrees.of(0.0));
 
-  /** How long hood homing can run before it gives up, so a missed stop can't lock out the shooter. */
+  /**
+   * How long hood homing can run before it gives up, so a missed stop can't lock out the shooter.
+   */
   public static final Time HOOD_HOMING_TIMEOUT = Seconds.of(3.0);
 
   public enum ShooterGoal {

@@ -82,7 +82,10 @@ public final class SwerveModuleConstantsConversions {
             .withBus(bus)
             .withDirection(direction(constants.DriveMotorInverted))
             .withNeutralMode(NeutralMode.BRAKE)
-            .withCurrentLimits(new CurrentLimits(supplyLimit(constants.DriveMotorInitialConfigs), Amps.of(constants.SlipCurrent)))
+            .withCurrentLimits(
+                new CurrentLimits(
+                    supplyLimit(constants.DriveMotorInitialConfigs),
+                    Amps.of(constants.SlipCurrent)))
             .withTorqueCurrentLimits(TorqueCurrentLimits.symmetric(Amps.of(constants.SlipCurrent)))
             .withGearRatio(constants.DriveMotorGearRatio)
             .withSlot(
@@ -102,7 +105,10 @@ public final class SwerveModuleConstantsConversions {
             .withBus(bus)
             .withDirection(direction(constants.SteerMotorInverted))
             .withNeutralMode(NeutralMode.BRAKE)
-            .withCurrentLimits(new CurrentLimits(supplyLimit(constants.SteerMotorInitialConfigs), turnStatorLimit(constants.SteerMotorInitialConfigs)))
+            .withCurrentLimits(
+                new CurrentLimits(
+                    supplyLimit(constants.SteerMotorInitialConfigs),
+                    turnStatorLimit(constants.SteerMotorInitialConfigs)))
             .withTorqueCurrentLimits(
                 TorqueCurrentLimits.symmetric(turnStatorLimit(constants.SteerMotorInitialConfigs)))
             .withGearRatio(steerRatio)
@@ -271,14 +277,14 @@ public final class SwerveModuleConstantsConversions {
   }
 
   private static Current supplyLimit(TalonFXConfiguration initial) {
-  return initial != null && initial.CurrentLimits.SupplyCurrentLimitEnable
-      ? Amps.of(initial.CurrentLimits.SupplyCurrentLimit)
-      : null;
-}
+    return initial != null && initial.CurrentLimits.SupplyCurrentLimitEnable
+        ? Amps.of(initial.CurrentLimits.SupplyCurrentLimit)
+        : null;
+  }
 
-private static Current turnStatorLimit(TalonFXConfiguration initial) {
-  return initial != null && initial.CurrentLimits.StatorCurrentLimitEnable
-      ? Amps.of(initial.CurrentLimits.StatorCurrentLimit)
-      : Amps.of(TURN_CURRENT_LIMIT_AMPS);
-}
+  private static Current turnStatorLimit(TalonFXConfiguration initial) {
+    return initial != null && initial.CurrentLimits.StatorCurrentLimitEnable
+        ? Amps.of(initial.CurrentLimits.StatorCurrentLimit)
+        : Amps.of(TURN_CURRENT_LIMIT_AMPS);
+  }
 }

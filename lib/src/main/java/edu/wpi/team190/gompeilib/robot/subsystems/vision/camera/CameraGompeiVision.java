@@ -193,7 +193,8 @@ public class CameraGompeiVision extends Camera {
         continue;
       }
 
-      // Read each tag's 10 values: the ID, 4 corner pairs, then the distance. Tags that aren't on the
+      // Read each tag's 10 values: the ID, 4 corner pairs, then the distance. Tags that aren't on
+      // the
       // field map are ignored.
       List<Pose3d> tagPoses = new ArrayList<>();
       Set<Integer> tagIds = new HashSet<>();

@@ -386,9 +386,7 @@ public class SwerveDriveTest extends GompeiLibTestBase {
       drive.setAutoControllers(
           SwerveDriveConstantsTest.translationGains(3.0, 0.0), driveConstants.autoRotationGains);
       assertEquals(
-          3.0,
-          pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneMeterAhead).vx,
-          1e-9);
+          3.0, pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneMeterAhead).vx, 1e-9);
 
       var f = Gains.class.getDeclaredField("lastNotifiedValues");
       f.setAccessible(true);

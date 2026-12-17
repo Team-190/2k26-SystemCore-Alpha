@@ -986,8 +986,7 @@ public class CameraGompeiVisionTest {
       sendFrames(io, onePoseFrame(1.0, 99, 1, 2));
       camera.periodic();
       assertEquals(java.util.Set.of(1, 2), poses.get(0).tagIds());
-      assertEquals(
-          List.of(1, 2), txtys.stream().map(VisionMultiTxTyObservation::tagId).toList());
+      assertEquals(List.of(1, 2), txtys.stream().map(VisionMultiTxTyObservation::tagId).toList());
     }
   }
 

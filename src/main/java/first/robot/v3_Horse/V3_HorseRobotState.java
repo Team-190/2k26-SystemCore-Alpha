@@ -40,7 +40,10 @@ import org.wpilib.units.measure.Distance;
 
 public class V3_HorseRobotState {
   @Getter private static final Field fieldLayout;
-  /** The field direction the driver's cardinal lock holds, picked by {@link #pickCardinalDirection}. */
+
+  /**
+   * The field direction the driver's cardinal lock holds, picked by {@link #pickCardinalDirection}.
+   */
   @Getter private static Rotation2d cardinalDirection = Rotation2d.ZERO;
 
   private static double robotYawVelocity;
@@ -284,7 +287,8 @@ public class V3_HorseRobotState {
   /** Picks the multiple of 90 degrees nearest to the robot's heading as the cardinal direction. */
   public static void pickCardinalDirection() {
     cardinalDirection =
-        Rotation2d.fromRadians(Math.round(getHeading().getRadians() / (Math.PI / 2.0)) * (Math.PI / 2.0));
+        Rotation2d.fromRadians(
+            Math.round(getHeading().getRadians() / (Math.PI / 2.0)) * (Math.PI / 2.0));
   }
 
   public static void resetPose(Pose2d pose) {

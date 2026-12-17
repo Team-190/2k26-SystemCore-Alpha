@@ -254,8 +254,8 @@ public class V3_HorseIntakeConstants {
           Meters.of(MIN_EXTENSION));
 
   /**
-   * How long extension homing can run before it gives up. Full travel takes about 3.3 s at 1 V, from
-   * the kS and kV below.
+   * How long extension homing can run before it gives up. Full travel takes about 3.3 s at 1 V,
+   * from the kS and kV below.
    */
   public static final Time EXTENSION_HOMING_TIMEOUT = Seconds.of(5.0);
 
