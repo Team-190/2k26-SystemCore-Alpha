@@ -314,10 +314,12 @@ public class V3_HorseShooter extends SubsystemBase {
 
   /**
    * Homes the hood against its hard stop. Homing is the hood's active control, so periodic stops
-   * setting hood goals until it finishes.
+   * setting hood goals until it finishes or times out. A timeout leaves the hood's position alone.
    */
   public Command resetHoodZero() {
-    return characterizing(hood.home(), "Reset Hood Zero");
+    return characterizing(
+        hood.home().withTimeout(V3_HorseShooterConstants.HOOD_HOMING_TIMEOUT.in(Seconds)),
+        "Reset Hood Zero");
   }
 
   public Angle getHoodAngle() {

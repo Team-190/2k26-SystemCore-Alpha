@@ -32,7 +32,7 @@ import org.wpilib.units.AngleUnit;
 public class HomingArmTest extends GompeiLibTestBase {
   private static final CurrentHoming.Config<AngleUnit> HOMING =
       new CurrentHoming.Config<>(
-          CurrentHoming.Output.volts(Volts.of(-1)), Amps.of(-20), Amps.of(1), Degrees.of(-90));
+          CurrentHoming.Output.volts(Volts.of(-1)), Amps.of(20), Seconds.of(0), Degrees.of(-90));
 
   private MockedStatic<Logger> logger;
   private MotorIO motor;

@@ -89,7 +89,7 @@ public class GenericHoodTest extends GompeiLibTestBase {
         new CurrentHoming.Config<>(
             CurrentHoming.Output.volts(Volts.of(-1)),
             Amps.of(40),
-            Milliamps.of(500),
+            Seconds.of(0),
             Degrees.of(0));
     GenericHood hood = hood(homing);
 
@@ -106,7 +106,7 @@ public class GenericHoodTest extends GompeiLibTestBase {
             new CurrentHoming.Config<>(
                 CurrentHoming.Output.volts(Volts.of(-1)),
                 Amps.of(40),
-                Milliamps.of(500),
+                Seconds.of(0),
                 Degrees.of(0)));
 
     MotorIO motor = factory.create(null);

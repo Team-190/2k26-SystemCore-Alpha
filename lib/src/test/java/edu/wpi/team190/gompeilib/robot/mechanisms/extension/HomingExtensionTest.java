@@ -32,7 +32,7 @@ import org.wpilib.units.DistanceUnit;
 public class HomingExtensionTest extends GompeiLibTestBase {
   private static final CurrentHoming.Config<DistanceUnit> HOMING =
       new CurrentHoming.Config<>(
-          CurrentHoming.Output.volts(Volts.of(-1.0)), Amps.of(-20.0), Amps.of(5.0), Meters.of(0.0));
+          CurrentHoming.Output.volts(Volts.of(-1.0)), Amps.of(20), Seconds.of(0), Meters.of(0.0));
 
   private MockedStatic<Logger> logger;
   private MotorIO motor;

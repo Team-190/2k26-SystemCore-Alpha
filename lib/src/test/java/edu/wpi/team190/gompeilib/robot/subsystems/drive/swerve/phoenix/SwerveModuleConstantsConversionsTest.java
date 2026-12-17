@@ -114,6 +114,48 @@ public class SwerveModuleConstantsConversionsTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void testTakesCurrentLimitsFromTheInitialConfigs() {
+    var constants = constants(false);
+    constants.DriveMotorInitialConfigs = new TalonFXConfiguration();
+    constants.DriveMotorInitialConfigs.CurrentLimits.SupplyCurrentLimit = 70.0;
+    constants.DriveMotorInitialConfigs.CurrentLimits.SupplyCurrentLimitEnable = true;
+    constants.SteerMotorInitialConfigs = new TalonFXConfiguration();
+    constants.SteerMotorInitialConfigs.CurrentLimits.SupplyCurrentLimit = 35.0;
+    constants.SteerMotorInitialConfigs.CurrentLimits.SupplyCurrentLimitEnable = true;
+    constants.SteerMotorInitialConfigs.CurrentLimits.StatorCurrentLimit = 60.0;
+    constants.SteerMotorInitialConfigs.CurrentLimits.StatorCurrentLimitEnable = true;
+    SwerveModuleConfig config =
+        SwerveModuleConstantsConversions.toModuleConfig(
+            constants, BUS, Hertz.of(250.0), Seconds.of(0.02), DRIVE_MODEL, TURN_MODEL);
+
+    assertEquals(Amps.of(70.0), config.driveMotor().currentLimits.supplyCurrentLimit());
+    assertEquals(Amps.of(90.0), config.driveMotor().currentLimits.statorCurrentLimit());
+    assertEquals(Amps.of(35.0), config.turnMotor().currentLimits.supplyCurrentLimit());
+    assertEquals(Amps.of(60.0), config.turnMotor().currentLimits.statorCurrentLimit());
+    assertEquals(
+        TorqueCurrentLimits.symmetric(Amps.of(60.0)), config.turnMotor().torqueCurrentLimits);
+  }
+
+  @Test
+  public void testIgnoresInitialCurrentLimitsThatAreDisabled() {
+    var constants = constants(false);
+    TalonFXConfiguration disabled = new TalonFXConfiguration();
+    disabled.CurrentLimits.SupplyCurrentLimitEnable = false;
+    disabled.CurrentLimits.StatorCurrentLimitEnable = false;
+    constants.DriveMotorInitialConfigs = disabled;
+    constants.SteerMotorInitialConfigs = disabled;
+    SwerveModuleConfig config =
+        SwerveModuleConstantsConversions.toModuleConfig(
+            constants, BUS, Hertz.of(250.0), Seconds.of(0.02), DRIVE_MODEL, TURN_MODEL);
+
+    assertNull(config.driveMotor().currentLimits.supplyCurrentLimit());
+    assertNull(config.turnMotor().currentLimits.supplyCurrentLimit());
+    assertEquals(Amps.of(40.0), config.turnMotor().currentLimits.statorCurrentLimit());
+    assertEquals(
+        TorqueCurrentLimits.symmetric(Amps.of(40.0)), config.turnMotor().torqueCurrentLimits);
+  }
+
+  @Test
   public void testConvertsTheEncoderAndGeometry() {
     var constants = constants(true);
     constants.EncoderInitialConfigs = new CANcoderConfiguration();

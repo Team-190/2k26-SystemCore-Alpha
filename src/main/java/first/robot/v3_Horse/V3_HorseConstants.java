@@ -221,7 +221,7 @@ public class V3_HorseConstants {
                   0.391,
                   new Rotation3d(
                       Units.degreesToRadians(0),
-                      Units.degreesToRadians(20),
+                      Units.degreesToRadians(-20),
                       Units.degreesToRadians(180))))
           .enableRewind(true)
           .build();
@@ -242,7 +242,7 @@ public class V3_HorseConstants {
                   0.209285,
                   new Rotation3d(
                       Units.degreesToRadians(0),
-                      Units.degreesToRadians(30),
+                      Units.degreesToRadians(-30),
                       Units.degreesToRadians(90))))
           .enableRewind(true)
           .build();

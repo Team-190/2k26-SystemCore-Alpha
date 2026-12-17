@@ -220,6 +220,8 @@ gversion {
 }
 
 // Create commit with working changes on event branches
+// Gradle 9 removed Project.exec, so the task runs git through ExecOperations
+def execOps = services.get(ExecOperations)
 tasks.register('eventDeploy') {
     doLast {
         def isDeployRun = project.gradle.startParameter.taskNames.any {
@@ -231,12 +233,12 @@ tasks.register('eventDeploy') {
             def commitMessage = "Update at '${new Date().toString()}'"
 
             if (branch.startsWith(branchPrefix)) {
-                exec {
+                execOps.exec {
                     workingDir(projectDir)
                     executable 'git'
                     args 'add', '-A'
                 }
-                exec {
+                execOps.exec {
                     workingDir(projectDir)
                     executable 'git'
                     args 'commit', '-m', commitMessage

@@ -5,6 +5,8 @@ import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
 
 import com.pathplanner.lib.config.PIDConstants;
+
+import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDrive;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConstants.AutoAlignConstants;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.DriveRequest.Axis;
@@ -53,7 +55,7 @@ public final class FaceHeading implements DriveBehavior {
                     .rotationConstraints()
                     .maxAcceleration()
                     .get()
-                    .in(RadiansPerSecondPerSecond)));
+                    .in(RadiansPerSecondPerSecond)), GompeiLib.getLoopPeriod());
     controller.enableContinuousInput(-Math.PI, Math.PI);
     controller.setTolerance(constants.rotationConstraints().goalTolerance().get().in(Radians), 0);
     constants

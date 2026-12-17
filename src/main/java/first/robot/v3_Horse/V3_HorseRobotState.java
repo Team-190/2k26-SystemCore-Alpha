@@ -193,7 +193,7 @@ public class V3_HorseRobotState {
         Meters.of(0.0), V3_HorseShooterConstants.HOOD_CONSTANTS.armParameters.maxAngle());
 
     feedSpeedTree.put(
-        Meters.of(0.0), RadiansPerSecond.of(Units.rotationsPerMinuteToRadiansPerSecond(4500)));
+        Meters.of(0.0), RadiansPerSecond.of(Units.rotationsPerMinuteToRadiansPerSecond(3000)));
 
     scoreAngle = Radians.of(0.0);
     scoreVelocity = AngularVelocity.ofBaseUnits(0, RadiansPerSecond);

@@ -241,12 +241,12 @@ public class V3_HorseIntakeConstants {
   }
 
   /** The two extensions share everything but their ID, direction, and tunable prefix. */
-  /** Drive back into the hard stop at 1 V until the torque current reaches -20 A. */
+  /** Drive back into the hard stop at 1 V until it holds 20 A for 0.15 s. */
   public static final CurrentHoming.Config<DistanceUnit> EXTENSION_HOMING =
       new CurrentHoming.Config<>(
           CurrentHoming.Output.volts(Volts.of(-1.0)),
-          Amps.of(-20.0),
-          Amps.of(5.0),
+          Amps.of(20.0),
+          Seconds.of(0.15),
           Meters.of(MIN_EXTENSION));
 
   private static ExtensionConstants extensionConstants(

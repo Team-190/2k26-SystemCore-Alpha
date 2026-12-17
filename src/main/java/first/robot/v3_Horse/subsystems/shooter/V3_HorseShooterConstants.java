@@ -29,6 +29,7 @@ import org.wpilib.tunable.Tunable;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Time;
 
 public class V3_HorseShooterConstants {
 
@@ -168,13 +169,16 @@ public class V3_HorseShooterConstants {
           .withVoltageOffsetStep(Volts.of(0.5))
           .build();
 
-  /** Drive back into the hard stop at 1 V until the torque current reaches 40 A. */
+  /** Drive back into the hard stop at 1 V until it holds 20 A for 0.15 s. */
   public static final CurrentHoming.Config<AngleUnit> HOOD_HOMING =
       new CurrentHoming.Config<>(
           CurrentHoming.Output.volts(Volts.of(-1.0)),
-          Amps.of(40.0),
-          Milliamps.of(500),
+          Amps.of(20.0),
+          Seconds.of(0.15),
           Degrees.of(0.0));
+
+  /** How long hood homing can run before it gives up, so a missed stop can't lock out the shooter. */
+  public static final Time HOOD_HOMING_TIMEOUT = Seconds.of(3.0);
 
   public enum ShooterGoal {
     SCORE,

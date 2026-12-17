@@ -38,6 +38,7 @@ import org.wpilib.units.Measure;
 import org.wpilib.units.MultUnit;
 import org.wpilib.units.PerUnit;
 import org.wpilib.units.Unit;
+import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Frequency;
 import org.wpilib.units.measure.Time;
 
@@ -81,7 +82,7 @@ public final class SwerveModuleConstantsConversions {
             .withBus(bus)
             .withDirection(direction(constants.DriveMotorInverted))
             .withNeutralMode(NeutralMode.BRAKE)
-            .withCurrentLimits(new CurrentLimits(null, Amps.of(constants.SlipCurrent)))
+            .withCurrentLimits(new CurrentLimits(supplyLimit(constants.DriveMotorInitialConfigs), Amps.of(constants.SlipCurrent)))
             .withTorqueCurrentLimits(TorqueCurrentLimits.symmetric(Amps.of(constants.SlipCurrent)))
             .withGearRatio(constants.DriveMotorGearRatio)
             .withSlot(
@@ -101,9 +102,9 @@ public final class SwerveModuleConstantsConversions {
             .withBus(bus)
             .withDirection(direction(constants.SteerMotorInverted))
             .withNeutralMode(NeutralMode.BRAKE)
-            .withCurrentLimits(new CurrentLimits(null, Amps.of(TURN_CURRENT_LIMIT_AMPS)))
+            .withCurrentLimits(new CurrentLimits(supplyLimit(constants.SteerMotorInitialConfigs), turnStatorLimit(constants.SteerMotorInitialConfigs)))
             .withTorqueCurrentLimits(
-                TorqueCurrentLimits.symmetric(Amps.of(TURN_CURRENT_LIMIT_AMPS)))
+                TorqueCurrentLimits.symmetric(turnStatorLimit(constants.SteerMotorInitialConfigs)))
             .withGearRatio(steerRatio)
             .withFeedbackSensor(
                 new FeedbackSensor.RemoteEncoder(
@@ -268,4 +269,16 @@ public final class SwerveModuleConstantsConversions {
   private static MotorDirection direction(boolean inverted) {
     return inverted ? MotorDirection.CLOCKWISE_POSITIVE : MotorDirection.COUNTER_CLOCKWISE_POSITIVE;
   }
+
+  private static Current supplyLimit(TalonFXConfiguration initial) {
+  return initial != null && initial.CurrentLimits.SupplyCurrentLimitEnable
+      ? Amps.of(initial.CurrentLimits.SupplyCurrentLimit)
+      : null;
+}
+
+private static Current turnStatorLimit(TalonFXConfiguration initial) {
+  return initial != null && initial.CurrentLimits.StatorCurrentLimitEnable
+      ? Amps.of(initial.CurrentLimits.StatorCurrentLimit)
+      : Amps.of(TURN_CURRENT_LIMIT_AMPS);
+}
 }

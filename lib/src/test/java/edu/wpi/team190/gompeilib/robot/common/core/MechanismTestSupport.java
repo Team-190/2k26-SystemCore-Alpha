@@ -147,8 +147,8 @@ public final class MechanismTestSupport {
               current,
               new CurrentHoming.Config<>(
                   CurrentHoming.Output.volts(Volts.of(-1)),
-                  Amps.of(-20),
-                  Amps.of(1),
+                  Amps.of(20),
+                  Seconds.of(0),
                   Radians.of(0)));
       doAnswer(
               invocation -> {

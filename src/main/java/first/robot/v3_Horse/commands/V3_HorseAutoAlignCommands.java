@@ -6,6 +6,7 @@ import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 import static org.wpilib.units.Units.RadiansPerSecondPerSecond;
 
+import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDrive;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConstants.AutoAlignConstants;
 import java.util.function.BooleanSupplier;
@@ -60,7 +61,8 @@ public class V3_HorseAutoAlignCommands extends Command {
             SwerveDrive.translationConstants(constants.xGains()).kD,
             new TrapezoidProfile.Constraints(
                 constants.xConstraints().maxVelocity().get().in(MetersPerSecond),
-                maxAccelerationMetersPerSecond));
+                maxAccelerationMetersPerSecond),
+            GompeiLib.getLoopPeriod());
     alignYController =
         new ProfiledPIDController(
             SwerveDrive.translationConstants(constants.yGains()).kP,
@@ -68,7 +70,8 @@ public class V3_HorseAutoAlignCommands extends Command {
             SwerveDrive.translationConstants(constants.yGains()).kD,
             new TrapezoidProfile.Constraints(
                 constants.yConstraints().maxVelocity().get().in(MetersPerSecond),
-                maxAccelerationMetersPerSecond));
+                maxAccelerationMetersPerSecond),
+            GompeiLib.getLoopPeriod());
     alignHeadingController =
         new ProfiledPIDController(
             SwerveDrive.rotationConstants(constants.rotationGains()).kP,
@@ -81,7 +84,8 @@ public class V3_HorseAutoAlignCommands extends Command {
                     .rotationConstraints()
                     .maxAcceleration()
                     .get()
-                    .in(RadiansPerSecondPerSecond)));
+                    .in(RadiansPerSecondPerSecond)),
+            GompeiLib.getLoopPeriod());
 
     alignXController.setTolerance(constants.xConstraints().goalTolerance().get().in(Meters), 0);
     alignYController.setTolerance(constants.yConstraints().goalTolerance().get().in(Meters), 0);

@@ -10,20 +10,24 @@ import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
+import org.wpilib.math.filter.Debouncer;
 import org.wpilib.units.CurrentUnit;
 import org.wpilib.units.Measure;
 import org.wpilib.units.Unit;
+import org.wpilib.units.Units;
 import org.wpilib.units.VoltageUnit;
 import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Time;
 import org.wpilib.units.measure.Voltage;
 
 /**
  * Current-based homing: drives the mechanism into a hard stop until the leader's torque current
- * reaches a threshold, then takes the stop's position as the mechanism's position.
+ * stays at a threshold, then takes the stop's position as the mechanism's position.
  *
  * <p>Homing is a control: while it is active the mode logs {@code Homing}, then {@code Homed} once
- * the stop is found, when it sends zero in the same output until another goal is set. Anything that
- * sets a goal while homing takes over, so the owner of the mechanism leaves it alone while homing.
+ * the stop is found or {@code Interrupted} if the command is interrupted first. Either way it then
+ * sends zero in the same output until another goal is set. Anything that sets a goal while homing
+ * takes over, so the owner of the mechanism leaves it alone while homing.
  *
  * @param <P> the mechanism's position unit
  */
@@ -73,27 +77,36 @@ public final class CurrentHoming<P extends Unit> implements MechanismCore.Contro
    * How a mechanism homes.
    *
    * @param output what drives the mechanism into the hard stop
-   * @param currentThreshold the torque current that means the mechanism has reached the hard stop
-   * @param currentEpsilon how close to {@code currentThreshold} counts as reaching it
+   * @param currentThreshold the magnitude of torque current that means the mechanism is pushing on
+   *     the hard stop, whichever way it drives
+   * @param holdTime how long the current must stay at the threshold, so that the current the motor
+   *     draws to start moving doesn't count
    * @param position the mechanism's position at the hard stop
    * @param <P> the mechanism's position unit
    */
   public record Config<P extends Unit>(
-      Output output, Current currentThreshold, Current currentEpsilon, Measure<P> position) {
+      Output output, Current currentThreshold, Time holdTime, Measure<P> position) {
     public Config {
       Objects.requireNonNull(output, "output");
       Objects.requireNonNull(currentThreshold, "currentThreshold");
-      Objects.requireNonNull(currentEpsilon, "currentEpsilon");
+      Objects.requireNonNull(holdTime, "holdTime");
       Objects.requireNonNull(position, "position");
+      if (currentThreshold.in(Units.Amps) <= 0.0) {
+        throw new IllegalArgumentException("currentThreshold is a magnitude, so must be positive");
+      }
     }
   }
 
   /** Where homing is. */
   public enum Phase {
+    /** Homing hasn't run yet. */
+    NOT_HOMED,
     /** Driving into the hard stop. */
     DRIVING,
-    /** Stopped: sending zero in the homing output. */
-    DONE
+    /** Found the hard stop: sending zero in the homing output. */
+    DONE,
+    /** Interrupted before finding the hard stop: sending zero in the homing output. */
+    INTERRUPTED
   }
 
   private final MechanismCore core;
@@ -102,7 +115,7 @@ public final class CurrentHoming<P extends Unit> implements MechanismCore.Contro
   private final MotorRequest zero;
 
   @Getter private final Config<P> config;
-  @Getter private Phase phase = Phase.DONE;
+  @Getter private Phase phase = Phase.NOT_HOMED;
 
   /**
    * Creates homing for a mechanism and registers it with the core.
@@ -138,44 +151,49 @@ public final class CurrentHoming<P extends Unit> implements MechanismCore.Contro
   }
 
   /**
-   * Returns whether the leader's torque current has reached the homing threshold.
+   * Returns whether the leader's torque current is at or above the homing threshold, in either
+   * direction.
    *
-   * @return true at the hard stop
+   * @return true while the current is at the threshold
    */
   public boolean atHardStop() {
-    return core.getMotors()
-        .leader()
-        .output
-        .torqueCurrent
-        .isNear(config.currentThreshold(), config.currentEpsilon());
+    return Math.abs(core.getMotors().leader().output.torqueCurrent.in(Units.Amps))
+        >= config.currentThreshold().in(Units.Amps);
   }
 
   /**
    * Returns a command that drives the mechanism into the hard stop ignoring soft limits until
-   * {@link #atHardStop()}, then resets its position to the stop and sends zero in the same output.
-   * If interrupted, it stops driving and leaves the position alone.
+   * {@link #atHardStop()} holds for the hold time, then resets its position to the stop and sends
+   * zero in the same output. If interrupted, it stops driving and leaves the position alone.
    *
    * @return the homing command
    */
   public Command command() {
+    Debouncer held = new Debouncer(config.holdTime().in(Units.Seconds));
     return Commands.sequence(
             Commands.runOnce(
                 () -> {
+                  held.calculate(false);
                   phase = Phase.DRIVING;
                   core.activate(this);
                 }),
-            Commands.waitUntil(this::atHardStop),
+            Commands.waitUntil(() -> held.calculate(atHardStop())),
             Commands.runOnce(
                 () -> {
                   positionControl.setPosition(config.position());
                   phase = Phase.DONE;
                 }))
-        .finallyDo(() -> phase = Phase.DONE);
+        .handleInterrupt(() -> phase = Phase.INTERRUPTED);
   }
 
   @Override
   public String name() {
-    return phase == Phase.DRIVING ? "Homing" : "Homed";
+    return switch (phase) {
+      case NOT_HOMED -> "Not Homed";
+      case DRIVING -> "Homing";
+      case DONE -> "Homed";
+      case INTERRUPTED -> "Interrupted";
+    };
   }
 
   @Override
