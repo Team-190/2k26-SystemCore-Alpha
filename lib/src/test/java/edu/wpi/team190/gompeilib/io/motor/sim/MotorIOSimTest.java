@@ -900,4 +900,54 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     run(motor, 1);
     assertEquals(MotorControlMode.FOLLOWER, telemetry.controlState.controlMode);
   }
+
+  @Test
+  public void testProfilesStartFromTheMechanismWhenEnabled() {
+    MotorIOSim motor =
+        motor(
+            config()
+                .withSlot(GainSlot.ZERO, SlotConfig.position(TestGains.positionKP(10.0)))
+                .build());
+    MotorRequest request =
+        new PositionRequest.DynamicProfiledPositionVoltage(
+            Rotations.of(2.0),
+            RotationsPerSecond.of(1.0),
+            RotationsPerSecondPerSecond.of(1.0),
+            RotationsPerSecondCubed.of(0.0));
+
+    // Long enough for the profile to reach the goal
+    setEnabled(false);
+    motor.setControl(request);
+    run(motor, loopsFor(5.0));
+    assertEquals(0.0, telemetry.feedback.position.in(Rotations), 1e-9);
+
+    setEnabled(true);
+    run(motor, 1);
+    assertEquals(0.0, telemetry.closedLoop.closedLoopPositionReference.in(Rotations), 0.01);
+    assertFalse(telemetry.closedLoop.profileAtTarget);
+  }
+
+  @Test
+  public void testTheIntegralDoesNotBuildUpWhileDisabled() {
+    MotorIOSim motor =
+        motor(
+            config()
+                .withSlot(
+                    GainSlot.ZERO, SlotConfig.position(TestGains.position(0, 1.0, 0, 0, 0, 0, 0)))
+                .build());
+    setEnabled(false);
+    motor.setControl(
+        new PositionRequest.PositionVoltage(
+            Rotations.of(1.0),
+            RotationsPerSecond.of(0),
+            Volts.of(0),
+            false,
+            GainSlot.ZERO,
+            RequestOptions.DEFAULT));
+    run(motor, loopsFor(5.0));
+
+    setEnabled(true);
+    runOneStep(motor);
+    assertEquals(0.005, telemetry.closedLoop.closedLoopIntegratedOutput, 1e-9);
+  }
 }

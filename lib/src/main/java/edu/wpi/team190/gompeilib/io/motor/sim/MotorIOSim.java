@@ -53,7 +53,8 @@ import org.wpilib.units.measure.Per;
  *
  * <p>Closed loops follow the same conventions as the hardware: gains are in output units per
  * rotation (or rotation per second) at the gearbox output, and {@code kS} takes the sign of the
- * velocity target. Like real hardware, the motor outputs nothing while the robot is disabled.
+ * velocity target. Like real hardware, the motor outputs nothing while the robot is disabled, and
+ * its profile and integral start over when it enables.
  *
  * <p>Soft limits, continuous wrap, the torque-current peaks, and the stator and supply current
  * limits are applied, so a loop that saturates on the robot saturates here too. The current limits
@@ -61,9 +62,9 @@ import org.wpilib.units.measure.Per;
  * applied voltage. Each cycle steps the loop and physics in 5 ms substeps, and reports one odometry
  * sample.
  *
- * <p>Simplifications: profile jerk and the exponential profile's velocity limit are ignored; coast
- * and brake both apply zero volts; differential requests are unsupported because a single {@link
- * MechanismSim} has one axis.
+ * <p>Simplifications: profile jerk, the exponential profile's velocity limit, and the open- and
+ * closed-loop ramps are ignored; coast and brake both apply zero volts; differential requests are
+ * unsupported because a single {@link MechanismSim} has one axis.
  */
 public class MotorIOSim implements MotorIO {
   private static final double EPSILON = 1e-9;
@@ -200,6 +201,8 @@ public class MotorIOSim implements MotorIO {
       run(substepDt, battery);
       if (!enabled) {
         appliedVolts = 0.0;
+        // Start over from wherever the mechanism is once enabled
+        resetLoop = true;
       }
       if (driver) {
         mechanism.setInputVoltage(Volts.of(appliedVolts));
