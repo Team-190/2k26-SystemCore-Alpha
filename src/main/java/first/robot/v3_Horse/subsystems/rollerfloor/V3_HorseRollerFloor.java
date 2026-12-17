@@ -20,7 +20,7 @@ public class V3_HorseRollerFloor extends SubsystemBase {
   private final GenericRoller rollerFloor;
   @Getter private RollerFloorState rollerFloorGoal;
   private final Setpoint<VoltageUnit> rollerFloorSetpoint, rollerFloorOverrideSetpoint;
-  // Separate 0 V setpoint so stopping never overwrites the run or override voltage
+  // Separate setpoint, which can't be adjusted, so stopping never overwrites the run or override voltage
   private final Setpoint<VoltageUnit> rollerFloorStopSetpoint;
 
   public V3_HorseRollerFloor(MotorIOFactory rollerFloorMotors) {
@@ -41,8 +41,8 @@ public class V3_HorseRollerFloor extends SubsystemBase {
         new Setpoint<>(
             Volts.of(-1.5),
             V3_HorseRollerFloorConstants.ROLLER_FLOOR_CONSTANTS.voltageOffsetStep,
-            Volts.of(0),
-            Volts.of(0));
+            Volts.of(-1.5),
+            Volts.of(-1.5));
     rollerFloor =
         new GenericRoller(
             rollerFloorMotors,

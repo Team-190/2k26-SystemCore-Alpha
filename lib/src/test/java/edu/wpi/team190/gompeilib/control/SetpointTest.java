@@ -214,4 +214,97 @@ class SetpointTest {
     assertTrue(setpoint.matches(Millimeters.of(10000.0)));
     assertFalse(setpoint.matches(Meters.of(5.0)));
   }
+
+  private static Setpoint<VoltageUnit> volts(double setpoint, double min, double max) {
+    return new Setpoint<>(Volts.of(setpoint), Volts.of(1), Volts.of(min), Volts.of(max));
+  }
+
+  private static double goal(Setpoint<VoltageUnit> setpoint) {
+    return setpoint.getNewSetpoint().in(Volts);
+  }
+
+  @Test
+  public void testNegativeSetpointStaysInItsLimits() {
+    Setpoint<VoltageUnit> setpoint = volts(-10, -12, 12);
+    for (int i = 0; i < 5; i++) {
+      setpoint.increment();
+    }
+    assertEquals(-12, goal(setpoint), 1e-9);
+
+    setpoint.decrement();
+    assertEquals(-11, goal(setpoint), 1e-9);
+  }
+
+  @Test
+  public void testNegativeSetpointStopsAtItsHighestLimit() {
+    Setpoint<VoltageUnit> setpoint = volts(-10, -12, -8);
+    for (int i = 0; i < 5; i++) {
+      setpoint.decrement();
+    }
+    assertEquals(-8, goal(setpoint), 1e-9);
+  }
+
+  @Test
+  public void testSetpointAtItsNegativeLimitCanBeDecremented() {
+    Setpoint<VoltageUnit> setpoint = volts(-12, -12, 12);
+    setpoint.increment();
+    assertEquals(-12, goal(setpoint), 1e-9);
+    setpoint.decrement();
+    assertEquals(-11, goal(setpoint), 1e-9);
+  }
+
+  @Test
+  public void testLimitsTheSetpointItself() {
+    Setpoint<VoltageUnit> setpoint = volts(20, -12, 12);
+    assertEquals(12, goal(setpoint), 1e-9);
+    assertEquals(Volts.of(20), setpoint.getSetpoint());
+
+    setpoint.setSetpoint(Volts.of(-20));
+    assertEquals(-12, goal(setpoint), 1e-9);
+    setpoint.reset();
+    assertEquals(-12, goal(setpoint), 1e-9);
+  }
+
+  @Test
+  public void testChangingTheSetpointKeepsTheOffsetWithinTheLimits() {
+    Setpoint<VoltageUnit> setpoint = volts(5, -12, 12);
+    setpoint.increment(Volts.of(5));
+    assertEquals(10, goal(setpoint), 1e-9);
+
+    setpoint.setSetpoint(Volts.of(10));
+    assertEquals(12, goal(setpoint), 1e-9);
+    setpoint.setSetpoint(Volts.of(0));
+    assertEquals(0, goal(setpoint), 1e-9);
+    setpoint.setSetpoint(Volts.of(-10));
+    assertEquals(-12, goal(setpoint), 1e-9);
+    setpoint.setSetpoint(Volts.of(5));
+    assertEquals(10, goal(setpoint), 1e-9);
+  }
+
+  @Test
+  public void testEveryPressCountsAfterTheOffsetIsLimited() {
+    Setpoint<VoltageUnit> setpoint = volts(5, -12, 12);
+    setpoint.increment(Volts.of(5));
+    setpoint.setSetpoint(Volts.of(10));
+    setpoint.decrement();
+    assertEquals(11, goal(setpoint), 1e-9);
+  }
+
+  @Test
+  public void testStopsAtZeroWithoutExtraPressesToComeBack() {
+    for (double sign : new double[] {1, -1}) {
+      Setpoint<VoltageUnit> limited = volts(2 * sign, -12, 12);
+      Setpoint<VoltageUnit> unlimited = new Setpoint<>(Volts.of(2 * sign), Volts.of(1));
+      for (int i = 0; i < 6; i++) {
+        limited.decrement();
+        unlimited.decrement();
+      }
+      assertEquals(0, goal(limited), 1e-9);
+      assertEquals(0, goal(unlimited), 1e-9);
+      limited.increment();
+      unlimited.increment();
+      assertEquals(sign, goal(limited), 1e-9);
+      assertEquals(sign, goal(unlimited), 1e-9);
+    }
+  }
 }
