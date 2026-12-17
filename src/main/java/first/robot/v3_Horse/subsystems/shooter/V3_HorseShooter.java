@@ -40,6 +40,10 @@ public class V3_HorseShooter extends SubsystemBase {
   private ShooterGoal appliedGoal;
 
   private final GenericHood hood;
+  // The angle to shoot at, which the operator trims
+  private final Setpoint<AngleUnit> hoodShotSetpoint;
+  // Separate from the shot angle, so the operator can trim the next shot while the hood is stowed
+  private final Setpoint<AngleUnit> hoodStowSetpoint;
 
   private final Trigger flywheelShootingTrigger;
   private final Trigger flywheelFeedingTrigger;
@@ -53,19 +57,41 @@ public class V3_HorseShooter extends SubsystemBase {
   public V3_HorseShooter(
       MotorIOFactory flywheelMotors, MotorIOFactory hoodMotors, BooleanSupplier isHopperRunning) {
 
+    this.shooterGoal = ShooterGoal.STOW;
+    this.fixedShotParameters = FixedShots.FRONT_TOWER.getParameters();
+
     Setpoint<AngularVelocityUnit> flywheelVelocitySetpoint =
         new Setpoint<AngularVelocityUnit>(
-            RadiansPerSecond.of(0.0), V3_HorseShooterConstants.SHOOT_CONSTANTS.velocityOffsetStep);
+            RadiansPerSecond.of(0.0),
+            V3_HorseShooterConstants.SHOOT_CONSTANTS.velocityOffsetStep,
+            V3_HorseShooterConstants.FLYWHEEL_FREE_SPEED.unaryMinus(),
+            V3_HorseShooterConstants.FLYWHEEL_FREE_SPEED);
     Setpoint<VoltageUnit> flywheelVoltageSetpoint =
         new Setpoint<VoltageUnit>(
-            Volts.of(0.0), V3_HorseShooterConstants.SHOOT_CONSTANTS.voltageOffsetStep);
+            Volts.of(0.0),
+            V3_HorseShooterConstants.SHOOT_CONSTANTS.voltageOffsetStep,
+            Volts.of(-12.0),
+            Volts.of(12.0));
 
-    Setpoint<AngleUnit> hoodAngleSetpoint =
+    Angle hoodMinAngle = V3_HorseShooterConstants.HOOD_CONSTANTS.armParameters.minAngle();
+    hoodShotSetpoint =
         new Setpoint<AngleUnit>(
-            Radians.of(0.0), V3_HorseShooterConstants.HOOD_CONSTANTS.positionOffsetStep);
+            fixedShotParameters.hoodAngle().get(),
+            V3_HorseShooterConstants.HOOD_CONSTANTS.positionOffsetStep,
+            hoodMinAngle,
+            V3_HorseShooterConstants.HOOD_CONSTANTS.armParameters.maxAngle());
+    hoodStowSetpoint =
+        new Setpoint<AngleUnit>(
+            hoodMinAngle,
+            V3_HorseShooterConstants.HOOD_CONSTANTS.positionOffsetStep,
+            hoodMinAngle,
+            hoodMinAngle);
     Setpoint<VoltageUnit> hoodVoltageSetpoint =
         new Setpoint<VoltageUnit>(
-            Volts.of(0.0), V3_HorseShooterConstants.HOOD_CONSTANTS.voltageOffsetStep);
+            Volts.of(0.0),
+            V3_HorseShooterConstants.HOOD_CONSTANTS.voltageOffsetStep,
+            Volts.of(-12.0),
+            Volts.of(12.0));
 
     this.flywheel =
         new GenericFlywheel(
@@ -82,10 +108,8 @@ public class V3_HorseShooter extends SubsystemBase {
             "Hood",
             V3_HorseShooterConstants.HOOD_CONSTANTS,
             V3_HorseShooterConstants.HOOD_HOMING,
-            hoodAngleSetpoint,
+            hoodStowSetpoint,
             hoodVoltageSetpoint);
-    this.shooterGoal = ShooterGoal.STOW;
-    this.fixedShotParameters = FixedShots.FRONT_TOWER.getParameters();
 
     flywheelShootingTrigger =
         new Trigger(
@@ -150,7 +174,7 @@ public class V3_HorseShooter extends SubsystemBase {
         String.format("%.1f", hood.getPositionGoal().getSetpoint().in(Degrees)));
     Logger.recordOutput(
         "Shooter/Hood/Offset Degrees",
-        String.format("%.1f", hood.getPositionGoal().getOffset().in(Degrees)));
+        String.format("%.1f", hoodShotSetpoint.getOffset().in(Degrees)));
     Logger.recordOutput(
         "Shooter/Flywheel/Velocity Offset",
         flywheel.getVelocityGoal().getOffset().in(RadiansPerSecond));
@@ -236,31 +260,36 @@ public class V3_HorseShooter extends SubsystemBase {
         .withName(name);
   }
 
+  private void setHoodShotAngle(Angle angle) {
+    hoodShotSetpoint.setSetpoint(angle);
+    hood.setPositionGoal(hoodShotSetpoint);
+  }
+
   private void applyGoal() {
     switch (shooterGoal) {
       case STOW:
-        hood.setPositionGoal(V3_HorseShooterConstants.HOOD_CONSTANTS.armParameters.minAngle());
+        hood.setPositionGoal(hoodStowSetpoint);
         flywheel.stop();
         break;
       case SCORE:
-        hood.setPositionGoal(V3_HorseRobotState.getScoreAngle());
+        setHoodShotAngle(V3_HorseRobotState.getScoreAngle());
         flywheel.setVelocityGoal(V3_HorseRobotState.getScoreVelocity(), getCurrentFeedforward());
         break;
       case FEED:
-        hood.setPositionGoal(V3_HorseRobotState.getFeedAngle());
+        setHoodShotAngle(V3_HorseRobotState.getFeedAngle());
         flywheel.setVelocityGoal(V3_HorseRobotState.getFeedVelocity(), getCurrentFeedforward());
         break;
       case FIXED_SHOTS:
-        hood.setPositionGoal(fixedShotParameters.hoodAngle().get());
+        setHoodShotAngle(fixedShotParameters.hoodAngle().get());
         flywheel.setVelocityGoal(
             fixedShotParameters.flywheelSpeed().get(), getCurrentFeedforward());
         break;
       case ZERO:
-        hood.setPositionGoal(Radians.of(0.0));
+        hood.setPositionGoal(hoodStowSetpoint);
         flywheel.stop();
         break;
       case STOP:
-        hood.setPositionGoal(Radians.of(0.0));
+        hood.setPositionGoal(hoodStowSetpoint);
         flywheel.stop();
         break;
       default:
@@ -277,15 +306,15 @@ public class V3_HorseShooter extends SubsystemBase {
   }
 
   public Command incrementHoodAngle() {
-    return Commands.runOnce(hood.getPositionGoal()::increment);
+    return Commands.runOnce(hoodShotSetpoint::increment);
   }
 
   public Command decrementHoodAngle() {
-    return Commands.runOnce(hood.getPositionGoal()::decrement);
+    return Commands.runOnce(hoodShotSetpoint::decrement);
   }
 
   public Command setHoodAngle(Angle angle) {
-    return setGoal(ShooterGoal.IDLE).andThen(Commands.runOnce(() -> hood.setPositionGoal(angle)));
+    return setGoal(ShooterGoal.IDLE).andThen(Commands.runOnce(() -> setHoodShotAngle(angle)));
   }
 
   public void setHoodGains(Gains<?, AngleUnit, AngularVelocityUnit> hoodGains) {

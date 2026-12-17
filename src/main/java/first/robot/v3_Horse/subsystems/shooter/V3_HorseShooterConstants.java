@@ -28,6 +28,7 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.tunable.Tunable;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Time;
 
@@ -106,6 +107,11 @@ public class V3_HorseShooterConstants {
                   .withSettleTime(Seconds.of(20))
                   .build())
           .build();
+
+  /** The fastest the flywheel can spin, at 12 V with no load. */
+  public static final AngularVelocity FLYWHEEL_FREE_SPEED =
+      RadiansPerSecond.of(
+          SHOOT_CONSTANTS.flywheelGearbox.freeSpeed / SHOOT_CONSTANTS.motor.gearRatio);
 
   private static final Angle HOOD_MIN_ANGLE = Degrees.of(0.5);
   private static final double HOOD_GEAR_RATIO = (56.0 / 12.0) * (150.0 / 10.0);
