@@ -8,6 +8,8 @@ import static org.wpilib.units.Units.*;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.config.RobotConfig;
+import com.pathplanner.lib.controllers.PathFollowingController;
+import com.pathplanner.lib.trajectory.PathPlannerTrajectoryState;
 import com.pathplanner.lib.util.DriveFeedforwards;
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.control.Gains;
@@ -30,6 +32,7 @@ import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.io.motor.outputs.VelocityRequest;
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -39,6 +42,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.littletonrobotics.junction.Logger;
+import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.wpilib.command2.Subsystem;
 import org.wpilib.driverstation.Alliance;
@@ -243,6 +247,8 @@ public class SwerveDriveTest extends GompeiLibTestBase {
       mockRobotState.when(RobotState::isDisabled).thenReturn(false);
       mockDSBackend.when(DriverStationBackend::getAlliance).thenReturn(Optional.of(Alliance.RED));
 
+      PathFollowingController[] pathController = new PathFollowingController[1];
+
       // Capture the callbacks handed to AutoBuilder.configure and invoke them directly, since the
       // mocked AutoBuilder never calls them itself.
       mockAutoBuilder
@@ -261,6 +267,7 @@ public class SwerveDriveTest extends GompeiLibTestBase {
               invocation -> {
                 Supplier<ChassisVelocities> robotRelativeSpeedsSupplier = invocation.getArgument(2);
                 BiConsumer<ChassisVelocities, DriveFeedforwards> output = invocation.getArgument(3);
+                pathController[0] = invocation.getArgument(4);
                 BooleanSupplier shouldFlipPath = invocation.getArgument(6);
 
                 assertNotNull(robotRelativeSpeedsSupplier.get());
@@ -322,6 +329,20 @@ public class SwerveDriveTest extends GompeiLibTestBase {
       }
       drive.runVelocityTorque(targetSpeeds, forces);
 
+      // 10 N along the wheel, on a 0.05 m wheel through a 6:1 reduction, driving either way
+      DCMotor driveModel = driveConstants.driveConfig.driveModel();
+      double feedforwardVolts = driveModel.getCurrent(10.0 * 0.05 / 6.0) * driveModel.R;
+      for (int direction : new int[] {1, -1}) {
+        clearInvocations(flMotors.get(0));
+        drive.runVelocityTorque(
+            new ChassisVelocities(direction, 0.0, 0.0),
+            Collections.nCopies(4, VecBuilder.fill(10.0 * direction, 0.0)));
+        var request = ArgumentCaptor.forClass(VelocityRequest.VelocityVoltage.class);
+        verify(flMotors.get(0)).setControl(request.capture());
+        assertEquals(
+            direction * feedforwardVolts, request.getValue().feedforward().in(Volts), 1e-9);
+      }
+
       // runCharacterization
       drive.runCharacterization(new OpenLoopRequest.CurrentOutput(Amps.of(6.0)));
       verify(flMotors.get(0), atLeastOnce())
@@ -357,6 +378,17 @@ public class SwerveDriveTest extends GompeiLibTestBase {
       // setAutoControllers
       drive.setAutoControllers(
           driveConstants.autoTranslationGains, driveConstants.autoRotationGains);
+
+      // The controller PathPlanner was given follows gain changes
+      PathPlannerTrajectoryState oneMeterAhead = new PathPlannerTrajectoryState();
+      oneMeterAhead.fieldSpeeds = new ChassisVelocities();
+      oneMeterAhead.pose = new Pose2d(1.0, 0.0, Rotation2d.ZERO);
+      drive.setAutoControllers(
+          SwerveDriveConstantsTest.translationGains(3.0, 0.0), driveConstants.autoRotationGains);
+      assertEquals(
+          3.0,
+          pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneMeterAhead).vx,
+          1e-9);
 
       var f = Gains.class.getDeclaredField("lastNotifiedValues");
       f.setAccessible(true);

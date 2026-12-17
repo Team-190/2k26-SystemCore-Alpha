@@ -7,7 +7,6 @@ import static org.wpilib.units.Units.*;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.config.PIDConstants;
 import com.pathplanner.lib.config.RobotConfig;
-import com.pathplanner.lib.controllers.PPHolonomicDriveController;
 import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.characterization.FeedforwardFit.Sample;
 import edu.wpi.team190.gompeilib.control.Gains;
@@ -30,7 +29,6 @@ import org.wpilib.command2.SubsystemBase;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.internal.DriverStationBackend;
-import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.filter.LinearFilter;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -43,7 +41,6 @@ import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.linalg.Vector;
 import org.wpilib.math.numbers.N2;
-import org.wpilib.math.util.Units;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularVelocityUnit;
 import org.wpilib.units.DistanceUnit;
@@ -72,9 +69,7 @@ public class SwerveDrive extends SubsystemBase {
 
   private final Supplier<Pose2d> robotPoseSupplier;
 
-  private final PIDController autoXController;
-  private final PIDController autoYController;
-  private final PIDController autoHeadingController;
+  private final AutoPathController autoPathController;
 
   private RobotConfig config;
 
@@ -129,13 +124,10 @@ public class SwerveDrive extends SubsystemBase {
     // Start the odometry thread (no-op if no device registered a high-frequency signal)
     PhoenixOdometryThread.getInstance(driveConstants).start();
 
-    autoHeadingController = new PIDController(0.0, 0.0, 0.0, GompeiLib.getLoopPeriod());
-    autoXController = new PIDController(0.0, 0.0, 0.0, GompeiLib.getLoopPeriod());
-    autoYController = new PIDController(0.0, 0.0, 0.0, GompeiLib.getLoopPeriod());
-    setAutoControllers(driveConstants.autoTranslationGains, driveConstants.autoRotationGains);
-
-    autoHeadingController.enableContinuousInput(-Math.PI, Math.PI);
-    autoHeadingController.setTolerance(Units.degreesToRadians(1.0));
+    autoPathController =
+        new AutoPathController(
+            translationConstants(driveConstants.autoTranslationGains),
+            rotationConstants(driveConstants.autoRotationGains));
 
     driveConstants.driveGains.onChange(gains -> updateDriveGains(gains, GainSlot.ZERO));
     driveConstants.turnGains.onChange(gains -> updateTurnGains(gains, GainSlot.ZERO));
@@ -166,9 +158,7 @@ public class SwerveDrive extends SubsystemBase {
 
             runVelocity(speeds);
           },
-          new PPHolonomicDriveController(
-              translationConstants(driveConstants.autoTranslationGains),
-              rotationConstants(driveConstants.autoRotationGains)),
+          autoPathController,
           config,
           () -> {
             var alliance = DriverStationBackend.getAlliance();
@@ -284,9 +274,11 @@ public class SwerveDrive extends SubsystemBase {
   }
 
   /**
-   * Runs the drive at the desired velocity and torque.
+   * Runs the drive at the desired velocity, with a feedforward that pushes each wheel with a force.
    *
-   * @param speeds Speeds in meters/sec
+   * @param speeds robot-relative velocity, in meters and radians per second
+   * @param forces the robot-relative force from each wheel, in newtons: front left, front right, back
+   *     left, back right
    */
   @Trace
   public void runVelocityTorque(ChassisVelocities speeds, List<Vector<N2>> forces) {
@@ -307,7 +299,7 @@ public class SwerveDrive extends SubsystemBase {
       setpointTorques[i] =
           new SwerveModuleVelocity(
               forces.get(i).dot(wheelDirection)
-                  * driveConstants.driveConfig.frontLeft().driveMotor().gearRatio,
+                  * driveConstants.driveConfig.wheelRadiusMeters(),
               setpointStates[i].angle);
 
       setpointStates[i] = setpointStates[i].optimize(modules[i].getAngle());
@@ -465,7 +457,7 @@ public class SwerveDrive extends SubsystemBase {
   // it has no compatible release yet, so the choreo dependency and this method are removed.
 
   /**
-   * Sets the auto controllers' proportional and derivative gains.
+   * Sets the gains that follow PathPlanner paths.
    *
    * @param translationGains the translation gains
    * @param rotationGains the rotation gains
@@ -473,11 +465,8 @@ public class SwerveDrive extends SubsystemBase {
   public void setAutoControllers(
       Gains<LinearVelocityUnit, DistanceUnit, LinearVelocityUnit> translationGains,
       Gains<AngularVelocityUnit, AngleUnit, AngularVelocityUnit> rotationGains) {
-    PIDConstants translation = translationConstants(translationGains);
-    PIDConstants rotation = rotationConstants(rotationGains);
-    autoXController.setPID(translation.kP, 0.0, translation.kD);
-    autoYController.setPID(translation.kP, 0.0, translation.kD);
-    autoHeadingController.setPID(rotation.kP, 0.0, rotation.kD);
+    autoPathController.setGains(
+        translationConstants(translationGains), rotationConstants(rotationGains));
   }
 
   /**

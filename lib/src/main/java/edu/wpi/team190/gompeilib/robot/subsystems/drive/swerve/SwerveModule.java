@@ -169,6 +169,8 @@ public class SwerveModule {
   /**
    * Runs the module with the specified setpoint state.
    *
+   * @param state the velocity and angle to run at
+   * @param torqueFeedforward the torque at the wheel, in newton-meters, held in the velocity field
    * @return The optimized state that was actually applied, for callers that want to log it.
    */
   @Trace

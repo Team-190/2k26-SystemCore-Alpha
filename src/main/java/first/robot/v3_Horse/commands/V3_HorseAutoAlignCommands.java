@@ -20,10 +20,11 @@ import org.wpilib.math.trajectory.TrapezoidProfile;
 
 public class V3_HorseAutoAlignCommands extends Command {
   private final SwerveDrive drive;
-  private final Pose2d targetPose;
+  private final Supplier<Pose2d> targetPoseSupplier;
   private final BooleanSupplier valid;
   private final Supplier<Pose2d> robotPose;
 
+  private Pose2d targetPose;
   private ChassisVelocities speeds;
 
   private final ProfiledPIDController alignXController;
@@ -34,7 +35,7 @@ public class V3_HorseAutoAlignCommands extends Command {
    * Creates a new AutoAlignCommand.
    *
    * @param drive The swerve drive subsystem on which this command will run
-   * @param targetPose The pose to which the robot will attempt to align
+   * @param targetPose The pose to which the robot will attempt to align, read when the command starts
    * @param valid A boolean supplier that returns true when auto aligning is possible (e.g. when
    *     tags are visible)
    * @param robotPose A supplier that returns the robot's current pose
@@ -42,7 +43,7 @@ public class V3_HorseAutoAlignCommands extends Command {
    */
   public V3_HorseAutoAlignCommands(
       SwerveDrive drive,
-      Pose2d targetPose,
+      Supplier<Pose2d> targetPose,
       BooleanSupplier valid,
       Supplier<Pose2d> robotPose,
       AutoAlignConstants constants,
@@ -50,7 +51,7 @@ public class V3_HorseAutoAlignCommands extends Command {
     this.addRequirements(drive);
 
     this.drive = drive;
-    this.targetPose = targetPose;
+    this.targetPoseSupplier = targetPose;
     this.valid = valid;
     this.robotPose = robotPose;
 
@@ -87,46 +88,39 @@ public class V3_HorseAutoAlignCommands extends Command {
                     .in(RadiansPerSecondPerSecond)),
             GompeiLib.getLoopPeriod());
 
-    alignXController.setTolerance(constants.xConstraints().goalTolerance().get().in(Meters), 0);
-    alignYController.setTolerance(constants.yConstraints().goalTolerance().get().in(Meters), 0);
+    // No velocity tolerance: WPILib never counts a tolerance of 0 as met
+    alignXController.setTolerance(constants.xConstraints().goalTolerance().get().in(Meters));
+    alignYController.setTolerance(constants.yConstraints().goalTolerance().get().in(Meters));
 
     alignHeadingController.enableContinuousInput(-Math.PI, Math.PI);
     alignHeadingController.setTolerance(
-        constants.rotationConstraints().goalTolerance().get().in(Radians), 0);
+        constants.rotationConstraints().goalTolerance().get().in(Radians));
     speeds = new ChassisVelocities();
   }
 
   @Override
   public void initialize() {
+    targetPose = targetPoseSupplier.get();
     Logger.recordOutput("Drive/Auto Align/Goal", targetPose);
-
-    ChassisVelocities measuredSpeeds = drive.getMeasuredChassisVelocities();
-    alignHeadingController.reset(robotPose.get().getRotation().getRadians(), measuredSpeeds.omega);
-    alignXController.reset(robotPose.get().getX(), measuredSpeeds.vx);
-    alignYController.reset(robotPose.get().getY(), measuredSpeeds.vy);
+    resetControllers();
   }
 
   @Override
   public void execute() {
-
     if (valid.getAsBoolean()) {
-      ChassisVelocities measuredSpeeds = drive.getMeasuredChassisVelocities();
-
-      double adjustedXSpeed =
-          calculate(alignXController, targetPose.getX(), robotPose.get().getX(), measuredSpeeds.vx);
-      double adjustedYSpeed =
-          calculate(alignYController, targetPose.getY(), robotPose.get().getY(), measuredSpeeds.vy);
-      double adjustedThetaSpeed =
-          calculate(
-              alignHeadingController,
-              targetPose.getRotation().getRadians(),
-              robotPose.get().getRotation().getRadians(),
-              measuredSpeeds.omega);
+      Pose2d pose = robotPose.get();
       speeds =
-          new ChassisVelocities(adjustedXSpeed, adjustedYSpeed, adjustedThetaSpeed)
-              .toRobotRelative(robotPose.get().getRotation());
-
+          new ChassisVelocities(
+                  calculate(alignXController, targetPose.getX(), pose.getX()),
+                  calculate(alignYController, targetPose.getY(), pose.getY()),
+                  calculate(
+                      alignHeadingController,
+                      targetPose.getRotation().getRadians(),
+                      pose.getRotation().getRadians()))
+              .toRobotRelative(pose.getRotation());
     } else {
+      // Plan again from wherever the robot is once aligning is possible
+      resetControllers();
       speeds = new ChassisVelocities();
     }
     Logger.recordOutput("Drive/Auto Align/speeds", speeds);
@@ -136,9 +130,6 @@ public class V3_HorseAutoAlignCommands extends Command {
   @Override
   public void end(boolean interrupted) {
     drive.stop();
-    alignHeadingController.reset(robotPose.get().getRotation().getRadians());
-    alignXController.reset(robotPose.get().getX());
-    alignYController.reset(robotPose.get().getY());
   }
 
   @Override
@@ -149,24 +140,23 @@ public class V3_HorseAutoAlignCommands extends Command {
         && alignHeadingController.atGoal();
   }
 
+  /** Starts each motion profile from the robot's current pose and field-relative velocity. */
+  private void resetControllers() {
+    Pose2d pose = robotPose.get();
+    ChassisVelocities velocity =
+        drive.getMeasuredChassisVelocities().toFieldRelative(pose.getRotation());
+    alignXController.reset(pose.getX(), velocity.vx);
+    alignYController.reset(pose.getY(), velocity.vy);
+    alignHeadingController.reset(pose.getRotation().getRadians(), velocity.omega);
+  }
+
   /**
-   * Calculates the PID output for the given setpoint, measurement, and speed. If the controller is
-   * not at the setpoint, calculate the PID output. Otherwise, reset the controller with the given
-   * measurement and speed.
-   *
-   * @param controller The profiled PID controller to use.
-   * @param setpoint The setpoint of the controller.
-   * @param measurement The current measurement.
-   * @param speed The current speed.
-   * @return The calculated PID output.
+   * Returns the velocity that follows the profile: the profile's planned velocity, plus a correction
+   * for how far the robot is from where the profile says it should be.
    */
-  public static double calculate(
-      ProfiledPIDController controller, double setpoint, double measurement, double speed) {
-    double pidOutput = 0.0;
-
-    if (!controller.atSetpoint()) pidOutput = controller.calculate(measurement, setpoint);
-    else controller.reset(measurement, speed);
-
-    return pidOutput;
+  private static double calculate(
+      ProfiledPIDController controller, double goal, double measurement) {
+    double correction = controller.calculate(measurement, goal);
+    return controller.getSetpoint().velocity + correction;
   }
 }

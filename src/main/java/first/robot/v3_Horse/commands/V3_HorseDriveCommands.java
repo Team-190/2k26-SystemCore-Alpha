@@ -7,6 +7,7 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConsta
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConstants.AutoAlignConstants;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.SwerveDriveCommands;
 import first.robot.FieldConstants;
+import first.robot.util.AllianceFlipUtil;
 import first.robot.v3_Horse.V3_HorseRobotState;
 import java.util.function.Supplier;
 import lombok.Getter;
@@ -40,7 +41,7 @@ public final class V3_HorseDriveCommands {
   public static Command autoAlignPoseCommand(
       SwerveDrive drive,
       Supplier<Pose2d> robotPoseSupplier,
-      Pose2d targetPose,
+      Supplier<Pose2d> targetPose,
       AutoAlignConstants constants) {
     return new V3_HorseAutoAlignCommands(
         drive,
@@ -57,7 +58,8 @@ public final class V3_HorseDriveCommands {
     return autoAlignPoseCommand(
         drive,
         robotPoseSupplier,
-        new Pose2d(FieldConstants.Tower.centerPoint, new Rotation2d()),
+        // Read when the command starts, once the alliance is known
+        () -> AllianceFlipUtil.apply(new Pose2d(FieldConstants.Tower.centerPoint, Rotation2d.ZERO)),
         constants);
   }
 
