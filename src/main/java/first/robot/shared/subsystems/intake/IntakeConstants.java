@@ -1,8 +1,8 @@
 package first.robot.shared.subsystems.intake;
 
 import edu.wpi.team190.gompeilib.control.Setpoint;
+import edu.wpi.team190.gompeilib.robot.mechanisms.linkage.FourBarLinkageConstants;
 import edu.wpi.team190.gompeilib.robot.mechanisms.roller.GenericRollerConstants;
-import first.robot.shared.subsystems.fourbarlinkage.FourBarLinkageConstants;
 import java.util.Map;
 import lombok.Builder;
 import lombok.NonNull;

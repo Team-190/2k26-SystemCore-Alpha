@@ -1,4 +1,4 @@
-package first.robot.util.command;
+package edu.wpi.team190.gompeilib.command;
 
 import java.util.function.DoubleSupplier;
 import org.wpilib.command2.Command;

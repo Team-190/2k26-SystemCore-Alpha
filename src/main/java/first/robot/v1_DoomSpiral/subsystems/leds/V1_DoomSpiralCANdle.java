@@ -2,7 +2,6 @@ package first.robot.v1_DoomSpiral.subsystems.leds;
 
 import static org.wpilib.units.Units.Hertz;
 
-import edu.wpi.team190.gompeilib.io.led.inputs.LEDTelemetryAutoLogged;
 import edu.wpi.team190.gompeilib.io.led.interfaces.LEDIO;
 import edu.wpi.team190.gompeilib.io.led.outputs.AnimationDirection;
 import edu.wpi.team190.gompeilib.io.led.outputs.BounceMode;
@@ -10,13 +9,12 @@ import edu.wpi.team190.gompeilib.io.led.outputs.LEDAnimation;
 import edu.wpi.team190.gompeilib.io.led.outputs.LEDColor;
 import edu.wpi.team190.gompeilib.io.led.outputs.LEDRange;
 import edu.wpi.team190.gompeilib.io.led.outputs.LEDRequest;
-import edu.wpi.team190.gompeilib.logging.Trace;
-import edu.wpi.team190.gompeilib.robot.subsystems.VirtualSubsystem;
+import edu.wpi.team190.gompeilib.robot.subsystems.leds.PrioritizedLEDs;
 import first.robot.Robot;
 import first.robot.v1_DoomSpiral.V1_DoomSpiralRobotState;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
-import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchState;
@@ -25,22 +23,12 @@ import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Frequency;
 import org.wpilib.util.Color;
 
-public class V1_DoomSpiralCANdle extends VirtualSubsystem {
+public class V1_DoomSpiralCANdle extends PrioritizedLEDs {
   /** The update rate Phoenix gives an animation unless told otherwise. */
   private static final Frequency DEFAULT_UPDATE_FREQUENCY = Hertz.of(20);
 
   /** The frame rate Phoenix gives an animation unless told otherwise. */
   private static final Frequency DEFAULT_FRAME_RATE = Hertz.of(25);
-
-  private final LEDIO io;
-  private final LEDTelemetryAutoLogged inputs;
-
-  private final Trigger lowBatteryTrigger;
-
-  private AnimationType lightType;
-
-  private int loopCycleCount = 0;
-  private boolean estopped = false;
 
   @RequiredArgsConstructor
   private enum AnimationType {
@@ -194,106 +182,87 @@ public class V1_DoomSpiralCANdle extends VirtualSubsystem {
   }
 
   public V1_DoomSpiralCANdle(LEDIO io) {
-    super();
-    this.io = io;
-    inputs = new LEDTelemetryAutoLogged();
-    lowBatteryTrigger =
+    super(io, ledConfig());
+  }
+
+  /** Clears animation slots, inclusive. */
+  private static void clearSlots(LEDIO leds, int startSlot, int endSlot) {
+    for (int i = startSlot; i <= endSlot; i++) {
+      leds.setControl(new LEDAnimation.ClearAnimation(i, DEFAULT_UPDATE_FREQUENCY));
+    }
+  }
+
+  /** Shows an animation on the main section. */
+  private static Consumer<LEDIO> main(AnimationType type) {
+    return leds -> type.animationSetter.accept(leds, Section.MAIN);
+  }
+
+  private static PrioritizedLEDs.Config ledConfig() {
+    Trigger lowBattery =
         new Trigger(
                 () ->
                     RobotController.getBatteryVoltage()
                         < V1_DoomSpiralCANdleConstants.LOW_BATTERY_VOLTAGE)
             .debounce(.5);
-    clearSlots(0, 7);
-
-    io.setControl(
-        new LEDAnimation.SingleFade(
-            Section.WHOLE.range(),
-            1,
-            LEDColor.from(Color.RED),
-            DEFAULT_FRAME_RATE,
-            DEFAULT_UPDATE_FREQUENCY));
-    lightType = AnimationType.JITTING;
-  }
-
-  private void clearSlots(int startSlot, int endSlot) {
-    for (int i = startSlot; i <= endSlot; i++) {
-      io.setControl(new LEDAnimation.ClearAnimation(i, DEFAULT_UPDATE_FREQUENCY));
-    }
-  }
-
-  @Override
-  @Trace
-  public synchronized void periodic() {
-    io.updateInputs(inputs);
-    Logger.processInputs("Leds", inputs);
-
-    Logger.recordOutput("Leds/Animation Type", lightType);
-
-    if (RobotState.isEStopped()) {
-      if (!estopped) {
-        clearSlots(0, 7);
-        AnimationType.E_STOPPED.animationSetter.accept(io, Section.WHOLE);
-        estopped = true;
-      }
-
-      return;
-    }
-
-    if (loopCycleCount <= V1_DoomSpiralCANdleConstants.MIN_LOOP_CYCLE_COUNT) {
-      loopCycleCount++;
-      return;
-    }
-
-    AnimationType primaryAnimationType = getPrimaryAnimationType();
-
-    if (primaryAnimationType != lightType) {
-      clearSlots(1, 7);
-      primaryAnimationType.animationSetter.accept(io, Section.MAIN);
-      lightType = primaryAnimationType;
-    }
-  }
-
-  private AnimationType getPrimaryAnimationType() {
-    if (RobotState.isDisabled()) {
-
-      if (lowBatteryTrigger.getAsBoolean()) {
-        return AnimationType.LOW_BATTERY;
-      }
-
-      if (Robot.isJitting()) {
-        return AnimationType.JITTING;
-      }
-
-      return AnimationType.DEFAULT;
-    }
-    if (RobotState.isAutonomous() && V1_DoomSpiralRobotState.getLedStates().isAutoClimbing()) {
-      return AnimationType.AUTO_CLIMB;
-    }
-
-    if (V1_DoomSpiralRobotState.getLedStates().isShooterShooting()) {
-      return AnimationType.SHOOTING;
-    }
-
-    if (V1_DoomSpiralRobotState.getLedStates().isShooterPrepping()) {
-      return AnimationType.PREPPING;
-    }
-
-    if (V1_DoomSpiralRobotState.getLedStates().isIntakeCollecting()) {
-      return AnimationType.INTAKE_COLLECTING;
-    }
-
-    if (V1_DoomSpiralRobotState.getLedStates().isSpitting()) {
-      return AnimationType.SPITTING;
-    }
-
-    if (V1_DoomSpiralRobotState.getLedStates().isIntakeIn()) {
-      return AnimationType.INTAKE_IN;
-    }
-
-    if (Robot.isJitting()) {
-      return AnimationType.JITTING;
-    }
-
-    return AnimationType.DEFAULT;
+    return PrioritizedLEDs.config()
+        .withName("Leds")
+        .withStartup(
+            AnimationType.JITTING.name(),
+            leds -> {
+              clearSlots(leds, 0, 7);
+              leds.setControl(
+                  new LEDAnimation.SingleFade(
+                      Section.WHOLE.range(),
+                      1,
+                      LEDColor.from(Color.RED),
+                      DEFAULT_FRAME_RATE,
+                      DEFAULT_UPDATE_FREQUENCY));
+            })
+        // The old CANdle waited one loop past its minimum
+        .withStartupLoops(V1_DoomSpiralCANdleConstants.MIN_LOOP_CYCLE_COUNT + 1)
+        .onEStop(
+            leds -> {
+              clearSlots(leds, 0, 7);
+              AnimationType.E_STOPPED.animationSetter.accept(leds, Section.WHOLE);
+            })
+        .beforeEachChange(leds -> clearSlots(leds, 1, 7))
+        .when(
+            AnimationType.LOW_BATTERY.name(),
+            () -> RobotState.isDisabled() && lowBattery.getAsBoolean(),
+            main(AnimationType.LOW_BATTERY))
+        .when(
+            AnimationType.JITTING.name(),
+            () -> RobotState.isDisabled() && Robot.isJitting(),
+            main(AnimationType.JITTING))
+        .when(AnimationType.DEFAULT.name(), RobotState::isDisabled, main(AnimationType.DEFAULT))
+        .when(
+            AnimationType.AUTO_CLIMB.name(),
+            () ->
+                RobotState.isAutonomous()
+                    && V1_DoomSpiralRobotState.getLedStates().isAutoClimbing(),
+            main(AnimationType.AUTO_CLIMB))
+        .when(
+            AnimationType.SHOOTING.name(),
+            () -> V1_DoomSpiralRobotState.getLedStates().isShooterShooting(),
+            main(AnimationType.SHOOTING))
+        .when(
+            AnimationType.PREPPING.name(),
+            () -> V1_DoomSpiralRobotState.getLedStates().isShooterPrepping(),
+            main(AnimationType.PREPPING))
+        .when(
+            AnimationType.INTAKE_COLLECTING.name(),
+            () -> V1_DoomSpiralRobotState.getLedStates().isIntakeCollecting(),
+            main(AnimationType.INTAKE_COLLECTING))
+        .when(
+            AnimationType.SPITTING.name(),
+            () -> V1_DoomSpiralRobotState.getLedStates().isSpitting(),
+            main(AnimationType.SPITTING))
+        .when(
+            AnimationType.INTAKE_IN.name(),
+            () -> V1_DoomSpiralRobotState.getLedStates().isIntakeIn(),
+            main(AnimationType.INTAKE_IN))
+        .when(AnimationType.JITTING.name(), Robot::isJitting, main(AnimationType.JITTING))
+        .otherwise(AnimationType.DEFAULT.name(), main(AnimationType.DEFAULT))
+        .build();
   }
 }

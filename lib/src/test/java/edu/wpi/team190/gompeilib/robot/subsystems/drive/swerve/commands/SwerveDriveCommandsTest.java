@@ -26,6 +26,7 @@ import org.littletonrobotics.junction.Logger;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.wpilib.command2.Command;
+import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.simulation.SimHooks;
@@ -179,5 +180,21 @@ public class SwerveDriveCommandsTest extends GompeiLibTestBase {
     assertTrue(
         printed.toString().contains(String.format("%.3f meters", expectedRadius)),
         printed.toString());
+  }
+
+  @Test
+  public void testAutoAlignRequiresTheDriveAndStopsIt() {
+    Command command =
+        SwerveDriveCommands.autoAlign(
+            drive,
+            constants.autoAlignConstants,
+            Pose2d::new,
+            () -> new Pose2d(1, 0, Rotation2d.ZERO));
+    assertInstanceOf(AutoAlign.class, command);
+    assertTrue(command.getRequirements().contains(drive));
+    command.initialize();
+    command.execute();
+    command.end(true);
+    verify(drive).stop();
   }
 }

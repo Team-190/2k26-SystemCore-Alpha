@@ -40,6 +40,7 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularVelocityUnit;
 import org.wpilib.units.VoltageUnit;
+import org.wpilib.units.measure.Angle;
 
 public class ArmTest extends GompeiLibTestBase {
   private MockedStatic<Logger> logger;
@@ -252,6 +253,19 @@ public class ArmTest extends GompeiLibTestBase {
   @Test
   public void testSimMechanism() {
     assertInstanceOf(PlantMechanismSim.class, Arm.simMechanism(constants));
+  }
+
+  @Test
+  public void testSimMechanismStartsAtTheLowestAngle() {
+    PlantMechanismSim sim = (PlantMechanismSim) Arm.simMechanism(constants);
+    assertEquals(constants.armParameters.minAngle().in(Radians), sim.position().in(Radians), 1e-9);
+  }
+
+  @Test
+  public void testSimMechanismStartsWhereItIsTold() {
+    Angle start = Degrees.of(30);
+    PlantMechanismSim sim = (PlantMechanismSim) Arm.simMechanism(constants, start);
+    assertEquals(start.in(Radians), sim.position().in(Radians), 1e-9);
   }
 
   @Test

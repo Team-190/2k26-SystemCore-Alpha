@@ -17,8 +17,7 @@ import edu.wpi.team190.gompeilib.io.motor.config.SoftLimits;
 import edu.wpi.team190.gompeilib.io.physics.PlantCharacterization;
 import edu.wpi.team190.gompeilib.robot.mechanisms.arm.ArmConstants;
 import edu.wpi.team190.gompeilib.robot.mechanisms.flywheel.GenericFlywheelConstants;
-import first.robot.shared.subsystems.turret.TurretConstants;
-import first.robot.shared.subsystems.turret.TurretConstants.TurretAngleCalculation;
+import edu.wpi.team190.gompeilib.robot.mechanisms.turret.TurretConstants;
 import first.robot.v0_Funky.V0_FunkyConstants;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.system.DCMotor;
@@ -167,12 +166,6 @@ public class V0_FunkyShooterConstants {
                   .withKS(Volts.of(0.5))
                   .withKV(VoltsPerRadianPerSecond.ofNative(0.1))
                   .withKA(VoltsPerRadianPerSecondSquared.ofNative(0.025))
-                  .build())
-          .withTurretAngleCalculation(
-              TurretAngleCalculation.builder()
-                  .withGear0ToothCount(120)
-                  .withGear1ToothCount(17)
-                  .withGear2ToothCount(16)
                   .build())
           .build();
 }

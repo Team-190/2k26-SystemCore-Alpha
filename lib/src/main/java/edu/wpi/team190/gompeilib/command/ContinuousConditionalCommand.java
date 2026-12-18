@@ -5,7 +5,7 @@
 // license that can be found in the LICENSE file at
 // the root directory of this project.
 
-package first.robot.util.command;
+package edu.wpi.team190.gompeilib.command;
 
 import static org.wpilib.util.ErrorMessages.requireNonNullParam;
 

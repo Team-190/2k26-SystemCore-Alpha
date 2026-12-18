@@ -16,10 +16,12 @@ import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.math.filter.SlewRateLimiter;
+import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.util.Units;
@@ -60,6 +62,46 @@ public final class SwerveDriveCommands {
     return joystickDrive(drive, constants, DriveSticks.NONE, heading)
         .with(() -> true, DriveBehaviors.faceHeading(constants, target))
         .build();
+  }
+
+  /**
+   * Drives the robot to a field pose with the drive's auto-align gains and constraints, finishing
+   * once it's there. See {@link AutoAlign}.
+   *
+   * @param drive the drive
+   * @param constants the auto-align gains and constraints; every axis needs a positive, finite max
+   *     velocity and acceleration
+   * @param robotPose the robot's field pose
+   * @param targetPose the pose to drive to, read when the command starts
+   * @return the command
+   */
+  public static Command autoAlign(
+      SwerveDrive drive,
+      SwerveDriveConstants.AutoAlignConstants constants,
+      Supplier<Pose2d> robotPose,
+      Supplier<Pose2d> targetPose) {
+    return autoAlign(drive, constants, robotPose, targetPose, () -> true);
+  }
+
+  /**
+   * Drives the robot to a field pose with the drive's auto-align gains and constraints, finishing
+   * once it's there, and holding still while aligning isn't possible. See {@link AutoAlign}.
+   *
+   * @param drive the drive
+   * @param constants the auto-align gains and constraints; every axis needs a positive, finite max
+   *     velocity and acceleration
+   * @param robotPose the robot's field pose
+   * @param targetPose the pose to drive to, read when the command starts
+   * @param valid whether aligning is possible now, such as while tags are in view
+   * @return the command
+   */
+  public static Command autoAlign(
+      SwerveDrive drive,
+      SwerveDriveConstants.AutoAlignConstants constants,
+      Supplier<Pose2d> robotPose,
+      Supplier<Pose2d> targetPose,
+      BooleanSupplier valid) {
+    return new AutoAlign(drive, constants, robotPose, targetPose, valid);
   }
 
   /** Stops the drive with its modules in an X, holding until interrupted. */

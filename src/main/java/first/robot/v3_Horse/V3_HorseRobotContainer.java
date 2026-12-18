@@ -3,6 +3,7 @@ package first.robot.v3_Horse;
 import static org.wpilib.units.Units.RadiansPerSecond;
 
 import com.pathplanner.lib.auto.NamedCommands;
+import edu.wpi.team190.gompeilib.input.XKeysInput;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
 import edu.wpi.team190.gompeilib.io.gyro.phoenix.GyroIOPigeon2;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
@@ -29,7 +30,6 @@ import first.robot.Constants;
 import first.robot.FieldConstants;
 import first.robot.RobotConfig;
 import first.robot.util.AllianceFlipUtil;
-import first.robot.util.CV2_input.XKeysInput;
 import first.robot.v3_Horse.commands.V3_HorseCompositeCommands;
 import first.robot.v3_Horse.commands.autonomous.V3_HorseAutoBackUpShoot;
 import first.robot.v3_Horse.commands.autonomous.V3_HorseAutoDoubleDip;

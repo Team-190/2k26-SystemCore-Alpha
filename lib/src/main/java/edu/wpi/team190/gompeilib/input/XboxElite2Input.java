@@ -1,4 +1,4 @@
-package first.robot.util.CV2_input;
+package edu.wpi.team190.gompeilib.input;
 
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.button.CommandGamepad;
@@ -6,8 +6,18 @@ import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.Gamepad;
 import org.wpilib.event.EventLoop;
 
+/**
+ * An Xbox Elite Series 2 controller. Its four back paddles are mapped, as the controller's default
+ * profile maps them, to back, start and the two stick clicks, so pressing a paddle also presses
+ * that button.
+ */
 public class XboxElite2Input extends CommandGamepad {
 
+  /**
+   * Constructs an instance of a controller.
+   *
+   * @param port The port index on the Driver Station that the controller is plugged into.
+   */
   public XboxElite2Input(int port) {
     super(port);
   }

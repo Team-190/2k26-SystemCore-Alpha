@@ -18,6 +18,7 @@ import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularAccelerationUnit;
 import org.wpilib.units.AngularVelocityUnit;
 import org.wpilib.units.VoltageUnit;
+import org.wpilib.units.measure.Angle;
 
 /**
  * A position-controlled arm: one leader motor and any number of followers. It starts idle. An arm
@@ -131,6 +132,20 @@ public class Arm
    * @return the physics model
    */
   public static MechanismSim simMechanism(ArmConstants constants) {
+    return simMechanism(constants, constants.armParameters.minAngle());
+  }
+
+  /**
+   * Builds the physics model for simulating an arm that starts somewhere other than its lowest
+   * angle. Start it where the arm seeds its encoder at boot, so the sim and the encoder agree from
+   * the first loop: a sim at the lowest angle under an encoder seeded elsewhere sits against a hard
+   * stop the code doesn't know about.
+   *
+   * @param constants the arm's constants
+   * @param startAngle where the arm starts, within its travel
+   * @return the physics model
+   */
+  public static MechanismSim simMechanism(ArmConstants constants, Angle startAngle) {
     ArmConstants.ArmParameters parameters = constants.armParameters;
     return new PlantMechanismSim(
         parameters.armGearbox(),
@@ -138,7 +153,7 @@ public class Arm
         parameters.plant(),
         parameters.minAngle(),
         parameters.maxAngle(),
-        parameters.minAngle());
+        startAngle);
   }
 
   private static MotionProfileConfig profile(AngularPositionConstraints constraints) {

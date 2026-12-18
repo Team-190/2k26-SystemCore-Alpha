@@ -2,7 +2,7 @@ package first.robot.v2_Turnover;
 
 import static org.wpilib.units.Units.Radians;
 
-import first.robot.shared.subsystems.fourbarlinkage.FourBarLinkageConstants.LinkageState;
+import edu.wpi.team190.gompeilib.robot.mechanisms.linkage.FourBarLinkageConstants.LinkageState;
 import first.robot.shared.subsystems.intake.Intake;
 import first.robot.v2_Turnover.subsystems.shooter.V2_TurnoverShooter;
 import java.util.List;

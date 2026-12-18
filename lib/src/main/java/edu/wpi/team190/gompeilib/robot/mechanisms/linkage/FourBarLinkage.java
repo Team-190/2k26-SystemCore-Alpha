@@ -1,4 +1,4 @@
-package first.robot.shared.subsystems.fourbarlinkage;
+package edu.wpi.team190.gompeilib.robot.mechanisms.linkage;
 
 import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
@@ -13,12 +13,10 @@ import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.physics.MechanismSim;
-import edu.wpi.team190.gompeilib.io.physics.PlantMechanismSim;
 import edu.wpi.team190.gompeilib.logging.Trace;
 import edu.wpi.team190.gompeilib.robot.mechanisms.arm.AbsoluteEncoderArm;
 import edu.wpi.team190.gompeilib.robot.mechanisms.arm.Arm;
-import edu.wpi.team190.gompeilib.robot.mechanisms.arm.ArmConstants;
-import first.robot.shared.subsystems.fourbarlinkage.FourBarLinkageConstants.LinkageState;
+import edu.wpi.team190.gompeilib.robot.mechanisms.linkage.FourBarLinkageConstants.LinkageState;
 import java.util.List;
 import java.util.Optional;
 import lombok.Getter;
@@ -34,6 +32,7 @@ import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularVelocityUnit;
+import org.wpilib.units.CurrentUnit;
 import org.wpilib.units.VoltageUnit;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
@@ -57,22 +56,14 @@ public class FourBarLinkage {
   private final LoggedMechanismLigament2d ground;
 
   /**
-   * The crank's physics sim. Unlike {@link Arm#simMechanism}, which starts the arm at its minimum
-   * angle, it starts the crank at the linkage's start angle, where the crank's encoder is seeded,
-   * so the sim and the encoder agree from the first loop.
+   * Builds the physics model for simulating the crank. It starts at the linkage's start angle,
+   * where the crank seeds its encoder.
    *
    * @param constants the linkage's constants
-   * @return the crank's physics sim
+   * @return the physics model
    */
   public static MechanismSim simMechanism(FourBarLinkageConstants constants) {
-    ArmConstants.ArmParameters parameters = constants.arm.armParameters;
-    return new PlantMechanismSim(
-        parameters.armGearbox(),
-        constants.arm.motor.gearRatio,
-        parameters.plant(),
-        parameters.minAngle(),
-        parameters.maxAngle(),
-        constants.startAngle);
+    return Arm.simMechanism(constants.arm, constants.startAngle);
   }
 
   /**
@@ -184,6 +175,22 @@ public class FourBarLinkage {
 
   public void setVoltageGoal(Setpoint<VoltageUnit> voltageGoal) {
     arm.setVoltageGoal(voltageGoal);
+  }
+
+  public void setCurrentGoal(Current current) {
+    arm.setCurrentGoal(current);
+  }
+
+  public void setCurrentGoal(Setpoint<CurrentUnit> currentGoal) {
+    arm.setCurrentGoal(currentGoal);
+  }
+
+  public Setpoint<CurrentUnit> getCurrentGoal() {
+    return arm.getCurrentGoal();
+  }
+
+  public boolean atCurrentGoal() {
+    return arm.atCurrentGoal();
   }
 
   public void setPositionGoal(Angle position) {

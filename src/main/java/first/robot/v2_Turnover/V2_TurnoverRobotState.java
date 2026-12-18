@@ -344,7 +344,7 @@ public class V2_TurnoverRobotState {
     dashboardRobot.set(new double[] {robot.getX(), robot.getY(), robot.getRotation().getDegrees()});
 
     shouldHoodTuck =
-        intersectsAlongPath(
+        GeometryUtil.intersects(
             FieldConstants.Zones.HOOD_TUCK_ZONES,
             getGlobalPose(),
             getHoodTuckLookaheadPose(),
@@ -421,69 +421,6 @@ public class V2_TurnoverRobotState {
   public static void addLocalizerVisionMeasurement(List<VisionPoseObservation> observations) {
     if (Math.abs(robotYawVelocity) <= Units.degreesToRadians(10.0))
       localization.addPoseObservations(observations);
-  }
-
-  /**
-   * Checks whether the robot's footprint at either pose, or the straight path between the two
-   * poses, touches any rectangle. Catches fast motion that would skip over a zone between loops.
-   *
-   * @param rectangle2ds the rectangles to check against
-   * @param robotPose the current robot pose
-   * @param lookaheadPose the predicted future robot pose
-   * @param bumperWidth the full width of the robot footprint
-   * @param bumperLength the full length of the robot footprint
-   * @return whether the robot touches any rectangle now, at the lookahead, or in between
-   */
-  private static boolean intersectsAlongPath(
-      Rectangle2d[] rectangle2ds,
-      Pose2d robotPose,
-      Pose2d lookaheadPose,
-      double bumperWidth,
-      double bumperLength) {
-    if (GeometryUtil.intersects(rectangle2ds, robotPose, bumperWidth, bumperLength)
-        || GeometryUtil.intersects(rectangle2ds, lookaheadPose, bumperWidth, bumperLength)) {
-      return true;
-    }
-
-    Translation2d pathStart = robotPose.getTranslation();
-    Translation2d pathVector = lookaheadPose.getTranslation().minus(pathStart);
-
-    for (Rectangle2d zone : rectangle2ds) {
-      Pose2d[] zonePoses = GeometryUtil.rectanglePose2ds(zone);
-      for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++) {
-        Translation2d wallStart = zonePoses[cornerIndex].getTranslation();
-        Translation2d wallEnd = zonePoses[(cornerIndex + 1) % 4].getTranslation();
-        Translation2d wallVector = wallEnd.minus(wallStart);
-
-        double crossOfDirections =
-            pathVector.getX() * wallVector.getY() - pathVector.getY() * wallVector.getX();
-        if (crossOfDirections == 0) {
-          continue; // The path is parallel to this wall, so it can't cross it
-        }
-
-        Translation2d pathStartToWallStart = wallStart.minus(pathStart);
-
-        // 0 = at the robot, 1 = at the lookahead
-        double fractionAlongPath =
-            (pathStartToWallStart.getX() * wallVector.getY()
-                    - pathStartToWallStart.getY() * wallVector.getX())
-                / crossOfDirections;
-
-        // 0 = at wallStart, 1 = at wallEnd
-        double fractionAlongWall =
-            (pathStartToWallStart.getX() * pathVector.getY()
-                    - pathStartToWallStart.getY() * pathVector.getX())
-                / crossOfDirections;
-
-        if (fractionAlongPath >= 0
-            && fractionAlongPath <= 1
-            && fractionAlongWall >= 0
-            && fractionAlongWall <= 1) {
-          return true;
-        }
-      }
-    }
-    return false;
   }
 
   public static Translation2d getFeedTranslation() {

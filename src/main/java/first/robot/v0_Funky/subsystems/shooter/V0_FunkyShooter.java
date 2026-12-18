@@ -4,7 +4,7 @@ import static org.wpilib.units.Units.Volts;
 
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.robot.mechanisms.flywheel.GenericFlywheel;
-import first.robot.shared.subsystems.turret.Turret;
+import edu.wpi.team190.gompeilib.robot.mechanisms.turret.Turret;
 import first.robot.v0_Funky.V0_FunkyRobotState;
 import java.util.function.Supplier;
 import org.wpilib.command2.Command;

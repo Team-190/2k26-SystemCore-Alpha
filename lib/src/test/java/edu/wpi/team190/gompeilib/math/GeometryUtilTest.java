@@ -271,4 +271,54 @@ public class GeometryUtilTest {
     assertEquals(4.0, corner.getX(), 1e-9);
     assertEquals(5.0, corner.getY(), 1e-9);
   }
+
+  @Test
+  @Order(22)
+  void testSweptIntersectsCatchesAZoneBetweenTheTwoPoses() {
+    // A thin wall at x = 5 that neither small footprint touches
+    Rectangle2d[] wall = {new Rectangle2d(new Pose2d(5, 0, Rotation2d.ZERO), 0.1, 2)};
+    Pose2d start = new Pose2d(0, 0, Rotation2d.ZERO);
+    Pose2d end = new Pose2d(10, 0, Rotation2d.ZERO);
+
+    assertFalse(GeometryUtil.intersects(wall, start, 0.5, 0.5));
+    assertFalse(GeometryUtil.intersects(wall, end, 0.5, 0.5));
+    assertTrue(GeometryUtil.intersects(wall, start, end, 0.5, 0.5));
+  }
+
+  @Test
+  @Order(23)
+  void testSweptIntersectsAtEitherEnd() {
+    Rectangle2d[] zone = {new Rectangle2d(new Pose2d(0, 0, Rotation2d.ZERO), 1, 1)};
+    Pose2d inside = new Pose2d(0, 0, Rotation2d.ZERO);
+    Pose2d far = new Pose2d(10, 10, Rotation2d.ZERO);
+
+    assertTrue(GeometryUtil.intersects(zone, inside, far, 0.5, 0.5));
+    assertTrue(GeometryUtil.intersects(zone, far, inside, 0.5, 0.5));
+  }
+
+  @Test
+  @Order(24)
+  void testSweptIntersectsMissesAZoneBesideThePath() {
+    Rectangle2d[] zone = {new Rectangle2d(new Pose2d(5, 3, Rotation2d.ZERO), 1, 1)};
+    Pose2d start = new Pose2d(0, 0, Rotation2d.ZERO);
+    Pose2d end = new Pose2d(10, 0, Rotation2d.ZERO);
+
+    assertFalse(GeometryUtil.intersects(zone, start, end, 0.5, 0.5));
+    // Standing still, the path is a point, parallel to every wall
+    assertFalse(GeometryUtil.intersects(zone, start, start, 0.5, 0.5));
+  }
+
+  @Test
+  @Order(25)
+  void testSweptIntersectsMissesAZonePastEitherEndOfThePath() {
+    // The path's line crosses both zones' walls, but before it starts or after it ends
+    Rectangle2d[] zones = {
+      new Rectangle2d(new Pose2d(5, 0, Rotation2d.ZERO), 1, 1),
+      new Rectangle2d(new Pose2d(-5, 0, Rotation2d.ZERO), 1, 1)
+    };
+    Pose2d start = new Pose2d(0, 0, Rotation2d.ZERO);
+    Pose2d end = new Pose2d(2, 0, Rotation2d.ZERO);
+
+    assertFalse(GeometryUtil.intersects(zones, start, end, 0.5, 0.5));
+  }
 }

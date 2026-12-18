@@ -1,4 +1,4 @@
-package first.robot.shared.subsystems.turret;
+package edu.wpi.team190.gompeilib.robot.mechanisms.turret;
 
 import static org.wpilib.units.Units.*;
 
@@ -9,12 +9,11 @@ import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.motor.outputs.Feedforward;
+import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.io.motor.outputs.ProfileMode;
 import edu.wpi.team190.gompeilib.io.physics.MechanismSim;
-import edu.wpi.team190.gompeilib.io.physics.PlantMechanismSim;
 import edu.wpi.team190.gompeilib.logging.Trace;
 import edu.wpi.team190.gompeilib.robot.mechanisms.arm.Arm;
-import edu.wpi.team190.gompeilib.robot.mechanisms.arm.ArmConstants;
 import java.util.function.Supplier;
 import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
@@ -29,31 +28,39 @@ import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularVelocityUnit;
+import org.wpilib.units.CurrentUnit;
+import org.wpilib.units.PerUnit;
+import org.wpilib.units.Unit;
 import org.wpilib.units.VoltageUnit;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.units.measure.Current;
 import org.wpilib.units.measure.Voltage;
 
 /**
- * A turret on a GompeiLib {@link Arm}. Positions are {@link Angle}s rather than {@link
- * Rotation2d}s, since the turret turns more than half a turn each way and {@code Rotation2d} wraps
- * at ±180°.
+ * A turret on an {@link Arm}. Positions are {@link Angle}s rather than {@link Rotation2d}s, since a
+ * turret can turn more than half a turn each way and {@code Rotation2d} wraps at ±180°.
  *
- * <p>When it is about to leave its travel while aiming, it unwraps: it turns the long way round to
- * the same field heading, then goes back to what it was doing.
+ * <p>It can hold a position, run open loop in volts or torque current, or aim at a field
+ * translation with a feedforward that keeps it on target while the robot moves. When it is about to
+ * leave its travel while closed loop, it unwraps: it turns the long way round to the same heading,
+ * then goes back to what it was doing.
+ *
+ * <p>The turret seeds its encoder at zero at boot, so it must start pointed forward.
  */
 public class Turret {
   private final Arm arm;
   private final String aKitTopic;
 
   @Getter private final Setpoint<VoltageUnit> voltageGoal;
+  @Getter private final Setpoint<CurrentUnit> currentGoal;
   @Getter private final Setpoint<AngleUnit> positionGoal;
   // A separate goal, so unwrapping or zeroing doesn't overwrite the position the turret returns to
   private final Setpoint<AngleUnit> internalPositionGoal;
 
   private Translation2d translationGoal;
 
-  private TurretState state;
+  @Getter private TurretState state;
   private TurretState previousState;
   @Getter private boolean isWrapping;
 
@@ -61,6 +68,7 @@ public class Turret {
   private final Supplier<ChassisVelocities> robotVelocitySupplier;
 
   private final TurretConstants constants;
+  private final OutputType closedLoopOutputType;
 
   private final SimpleMotorFeedforward feedforwardController;
 
@@ -70,8 +78,20 @@ public class Turret {
     ZERO,
     CLOSED_LOOP_POSITION_CONTROL,
     OPEN_LOOP_VOLTAGE_CONTROL,
+    OPEN_LOOP_CURRENT_CONTROL,
     CLOSED_LOOP_AUTO_AIM_CONTROL,
     UNWRAPPING
+  }
+
+  /**
+   * Builds the physics model for simulating a turret. It starts at zero, where the turret seeds its
+   * encoder.
+   *
+   * @param constants the turret's constants
+   * @return the physics model
+   */
+  public static MechanismSim simMechanism(TurretConstants constants) {
+    return Arm.simMechanism(constants.arm, Radians.zero());
   }
 
   /**
@@ -83,26 +103,9 @@ public class Turret {
    * @param robotPoseSupplier the robot's field pose, for aiming
    * @param robotVelocitySupplier the robot's robot-relative velocity, for the aiming feedforward
    * @param constants the turret's constants
+   * @throws IllegalArgumentException if the aiming feedforward's output isn't the one the arm's
+   *     position loop drives
    */
-  /**
-   * The turret's physics sim. Unlike {@link Arm#simMechanism}, which starts the arm at its minimum
-   * angle, it starts the turret at zero, where the turret seeds its encoder, so the sim and the
-   * encoder agree from the first loop.
-   *
-   * @param constants the turret's constants
-   * @return the turret's physics sim
-   */
-  public static MechanismSim simMechanism(TurretConstants constants) {
-    ArmConstants.ArmParameters parameters = constants.arm.armParameters;
-    return new PlantMechanismSim(
-        parameters.armGearbox(),
-        constants.arm.motor.gearRatio,
-        parameters.plant(),
-        parameters.minAngle(),
-        parameters.maxAngle(),
-        Radians.zero());
-  }
-
   public Turret(
       MotorIOFactory motorFactory,
       Subsystem subsystem,
@@ -111,6 +114,16 @@ public class Turret {
       Supplier<ChassisVelocities> robotVelocitySupplier,
       TurretConstants constants) {
     this.constants = constants;
+    closedLoopOutputType = constants.arm.closedLoopOutputType;
+    OutputType feedforwardType =
+        OutputType.of(constants.aimingFeedforwardGains.outputUnit()).orElse(null);
+    if (feedforwardType != closedLoopOutputType) {
+      throw new IllegalArgumentException(
+          "The turret's aiming feedforward outputs "
+              + constants.aimingFeedforwardGains.outputUnit().name()
+              + ", but its position loop drives "
+              + closedLoopOutputType);
+    }
     aKitTopic = subsystem.getName() + "/Turret" + name;
 
     this.robotPoseSupplier = robotPoseSupplier;
@@ -126,6 +139,7 @@ public class Turret {
     Angle maxAngle = constants.arm.armParameters.maxAngle();
     voltageGoal =
         new Setpoint<>(Volts.of(0), constants.arm.voltageOffsetStep, Volts.of(-12), Volts.of(12));
+    currentGoal = new Setpoint<>(Amps.of(0), constants.arm.currentOffsetStep);
     positionGoal =
         new Setpoint<>(Radians.zero(), constants.arm.positionOffsetStep, minAngle, maxAngle);
     internalPositionGoal = new Setpoint<>(Radians.zero(), Radians.zero(), minAngle, maxAngle);
@@ -136,14 +150,12 @@ public class Turret {
     // The turret starts at zero: it must be pointed forward at boot.
     arm.setPosition(Radians.zero());
 
-    feedforwardController =
-        new SimpleMotorFeedforward(
-            constants.aimingFeedforwardGains.getKS(Volts),
-            constants.aimingFeedforwardGains.getKV(VoltsPerRadianPerSecond),
-            constants.aimingFeedforwardGains.getKA(VoltsPerRadianPerSecondSquared));
+    feedforwardController = new SimpleMotorFeedforward(0.0, 0.0, 0.0);
+    updateAutoAimGains(constants.aimingFeedforwardGains);
     constants.aimingFeedforwardGains.onChange(this::updateAutoAimGains);
   }
 
+  /** Runs the turret's state machine and its arm. Call it every loop. */
   @Trace
   public void periodic() {
     Logger.recordOutput(aKitTopic + "/At Goal", atPositionGoal());
@@ -154,6 +166,7 @@ public class Turret {
         && state != TurretState.UNWRAPPING
         && state != TurretState.IDLE
         && state != TurretState.OPEN_LOOP_VOLTAGE_CONTROL
+        && state != TurretState.OPEN_LOOP_CURRENT_CONTROL
         && state != TurretState.ZERO) {
       previousState = state;
       state = TurretState.UNWRAPPING;
@@ -161,7 +174,7 @@ public class Turret {
 
     isWrapping = state == TurretState.UNWRAPPING;
     switch (state) {
-      case ZERO -> setProfiledGoal(Radians.zero(), Volts.zero());
+      case ZERO -> setProfiledGoal(Radians.zero());
       case UNWRAPPING -> {
         double midPointRadians =
             (constants.arm.armParameters.maxAngle().in(Radians)
@@ -175,7 +188,7 @@ public class Turret {
                         positionGoal.getNewSetpoint().in(Radians) - midPointRadians,
                         2.0 * Math.PI));
 
-        setProfiledGoal(safeTarget, Volts.zero());
+        setProfiledGoal(safeTarget);
 
         if (Math.abs(getPosition().in(Degrees) - safeTarget.in(Degrees)) < 5) {
           state = (previousState == TurretState.UNWRAPPING) ? TurretState.IDLE : previousState;
@@ -183,10 +196,11 @@ public class Turret {
         }
       }
       case CLOSED_LOOP_POSITION_CONTROL -> {
-        arm.setPositionProfileMode(ProfileMode.UNPROFILED);
-        arm.setPositionGoal(positionGoal);
+        arm.setPositionProfileMode(constants.positionProfileMode);
+        arm.setPositionGoal(positionGoal, Feedforward.zero(closedLoopOutputType));
       }
       case OPEN_LOOP_VOLTAGE_CONTROL -> arm.setVoltageGoal(voltageGoal);
+      case OPEN_LOOP_CURRENT_CONTROL -> arm.setCurrentGoal(currentGoal);
       case CLOSED_LOOP_AUTO_AIM_CONTROL -> {
         positionGoal.setSetpoint(
             angleToGoal(translationGoal, robotPoseSupplier.get()).getMeasure());
@@ -194,8 +208,7 @@ public class Turret {
             findClosest(Radians.of(positionGoal.getNewSetpoint().in(Radians)), getPosition()));
         arm.setPositionProfileMode(ProfileMode.UNPROFILED);
         arm.setPositionGoal(
-            internalPositionGoal,
-            Feedforward.volts(Volts.of(calculateFeedforwardVoltage(translationGoal))));
+            internalPositionGoal, aimingFeedforward(calculateFeedforward(translationGoal)));
       }
       default -> {}
     }
@@ -203,10 +216,19 @@ public class Turret {
     arm.periodic();
   }
 
-  private void setProfiledGoal(Angle goal, Voltage feedforward) {
+  private void setProfiledGoal(Angle goal) {
     internalPositionGoal.setSetpoint(goal);
     arm.setPositionProfileMode(ProfileMode.PROFILED);
-    arm.setPositionGoal(internalPositionGoal, Feedforward.volts(feedforward));
+    arm.setPositionGoal(internalPositionGoal, Feedforward.zero(closedLoopOutputType));
+  }
+
+  /** Wraps a feedforward in the position loop's base output unit as that loop's feedforward. */
+  private Feedforward aimingFeedforward(double baseUnits) {
+    return switch (closedLoopOutputType) {
+      case VOLTAGE -> Feedforward.volts(Volts.of(baseUnits));
+      case CURRENT -> Feedforward.amps(Amps.of(baseUnits));
+      case DUTY_CYCLE -> Feedforward.dutyCycle(baseUnits);
+    };
   }
 
   /**
@@ -227,7 +249,11 @@ public class Turret {
     return turretToTarget.getAngle().orElse(Rotation2d.ZERO).minus(turretPose.getRotation());
   }
 
-  private double calculateFeedforwardVoltage(Translation2d translationGoal) {
+  /**
+   * The aiming feedforward, in the base unit of the position loop's output: the turret's angular
+   * velocity that cancels the robot's motion relative to the target.
+   */
+  private double calculateFeedforward(Translation2d translationGoal) {
     Pose2d robotPose = robotPoseSupplier.get();
     ChassisVelocities fieldVelocity =
         robotVelocitySupplier.get().toFieldRelative(robotPose.getRotation());
@@ -247,16 +273,27 @@ public class Turret {
     return feedforwardController.calculate(targetOmega - fieldVelocity.omega);
   }
 
-  /** Whether the turret is about to leave its travel, looking ahead at its velocity. */
+  /**
+   * Whether the turret is about to leave its travel, looking ahead at its velocity.
+   *
+   * @return whether it is about to leave its travel
+   */
   public boolean outOfRange() {
-    Angle lookahead =
-        Radians.of(
-            getVelocity().in(RadiansPerSecond)
-                * TurretConstants.TURRET_RANGE_LOOKAHEAD.in(Seconds));
-    return getPosition().lte(constants.arm.armParameters.minAngle().plus(lookahead))
-        || getPosition().gte(constants.arm.armParameters.maxAngle().minus(lookahead));
+    // Where the turret will be after the lookahead at its current velocity
+    Angle projected =
+        getPosition()
+            .plus(
+                Radians.of(
+                    getVelocity().in(RadiansPerSecond) * constants.rangeLookahead.in(Seconds)));
+    return projected.lte(constants.arm.armParameters.minAngle())
+        || projected.gte(constants.arm.armParameters.maxAngle());
   }
 
+  /**
+   * Runs the turret open loop at a voltage, unless it is unwrapping.
+   *
+   * @param volts the voltage
+   */
   public void setVoltageGoal(Voltage volts) {
     if (state != TurretState.UNWRAPPING) {
       state = TurretState.OPEN_LOOP_VOLTAGE_CONTROL;
@@ -264,6 +301,24 @@ public class Turret {
     }
   }
 
+  /**
+   * Runs the turret open loop at a torque current, unless it is unwrapping.
+   *
+   * @param current the torque current
+   */
+  public void setCurrentGoal(Current current) {
+    if (state != TurretState.UNWRAPPING) {
+      state = TurretState.OPEN_LOOP_CURRENT_CONTROL;
+      currentGoal.setSetpoint(current);
+    }
+  }
+
+  /**
+   * Drives the turret to an angle, unless it is unwrapping. It follows the arm's profile if {@link
+   * TurretConstants#positionProfileMode} says to.
+   *
+   * @param goal the angle, over more than one turn
+   */
   public void setPositionGoal(Angle goal) {
     if (state != TurretState.UNWRAPPING) {
       state = TurretState.CLOSED_LOOP_POSITION_CONTROL;
@@ -271,45 +326,101 @@ public class Turret {
     }
   }
 
+  /**
+   * Drives the turret to an angle within ±180°, unless it is unwrapping.
+   *
+   * @param goal the angle
+   */
   public void setPositionGoal(Rotation2d goal) {
     setPositionGoal(goal.getMeasure());
   }
 
+  /** Drives the turret back to zero along its profile. */
   public void zero() {
     state = TurretState.ZERO;
   }
 
+  /**
+   * Tells the turret's encoder where the turret is.
+   *
+   * @param position the turret's angle
+   */
   public void setPosition(Angle position) {
     arm.setPosition(position);
   }
 
+  /**
+   * Returns a command that stops driving the turret: a 0 V goal.
+   *
+   * @return the command
+   */
   public Command stopTurret() {
     return Commands.runOnce(() -> setVoltageGoal(Volts.zero()));
   }
 
-  /** Whether the turret is at the goal it is driving to now. */
+  /**
+   * Whether the turret is at the goal it is driving to now.
+   *
+   * @return whether it is at its goal
+   */
   public boolean atPositionGoal() {
     return arm.atPositionGoal();
   }
 
+  /**
+   * Whether the turret is at an angle, within its goal tolerance.
+   *
+   * @param positionReference the angle
+   * @return whether it is there
+   */
   public boolean atPositionGoal(Angle positionReference) {
     return arm.atPositionGoal(positionReference);
   }
 
+  /**
+   * Whether the turret is at its voltage goal.
+   *
+   * @return whether it is at its voltage goal
+   */
   public boolean atVoltageGoal() {
     return arm.atVoltageGoal();
   }
 
+  /**
+   * Whether the turret is at its torque-current goal.
+   *
+   * @return whether it is at its torque-current goal
+   */
+  public boolean atCurrentGoal() {
+    return arm.atCurrentGoal();
+  }
+
+  /**
+   * Returns a command that waits until the turret is at its position goal.
+   *
+   * @return the command
+   */
   public Command waitUntilAtGoal() {
     return arm.waitUntilAtPositionGoal();
   }
 
+  /**
+   * Returns a command that sets a zero goal and stops the turret, then tells its encoder it's at
+   * zero.
+   *
+   * @return the command
+   */
   public Command reset() {
     return Commands.runOnce(() -> setPositionGoal(Radians.zero()))
         .andThen(stopTurret())
         .finallyDo(() -> arm.setPosition(Radians.zero()));
   }
 
+  /**
+   * Aims the turret at a field translation, unless it is unwrapping.
+   *
+   * @param goal the field translation
+   */
   public void setFieldRelativeGoal(Translation2d goal) {
     if (state != TurretState.UNWRAPPING) state = TurretState.CLOSED_LOOP_AUTO_AIM_CONTROL;
     translationGoal = goal;
@@ -318,6 +429,8 @@ public class Turret {
   /**
    * Characterizes the turret in its config's unit and prints its plant and gains. The legs stop
    * short of the turret's travel.
+   *
+   * @return the command
    */
   public Command characterize() {
     return Commands.runOnce(() -> state = TurretState.IDLE).andThen(arm.characterize());
@@ -330,62 +443,54 @@ public class Turret {
   }
 
   /**
-   * Calculates the turret's angle from its two encoders' angles with the Chinese Remainder Theorem.
+   * Replaces the position loop's slot 0 gains.
    *
-   * @param e1 the first encoder's angle
-   * @param e2 the second encoder's angle
-   * @param gearRatios the tooth counts
-   * @return the turret's angle, from 0 to {@code g1 * g2 / g0} turns
+   * @param gains the gains, in volts, amps or duty cycle per turret angle
    */
-  public static Angle calculateTurretAngle(
-      Angle e1, Angle e2, TurretConstants.TurretAngleCalculation gearRatios) {
-
-    // Get encoder positions in rotations (0 to 1), using full floating point precision
-    double e1Rotations = e1.in(Rotations) % 1.0;
-    if (e1Rotations < 0) {
-      e1Rotations += 1.0;
-    }
-
-    double e2Rotations = e2.in(Rotations) % 1.0;
-    if (e2Rotations < 0) {
-      e2Rotations += 1.0;
-    }
-
-    // Calculate difference (preserving full precision), normalized to [0, 1)
-    double diff = (e1Rotations - e2Rotations) % 1.0;
-    if (diff < 0) {
-      diff += 1.0;
-    }
-
-    // Direct calculation: θ = Δ * (g1*g2/g0)
-    double turretRotations =
-        diff
-            * gearRatios.gear1ToothCount()
-            * gearRatios.gear2ToothCount()
-            / (double) gearRatios.gear0ToothCount();
-
-    return Rotations.of(turretRotations);
-  }
-
   public void updateGains(Gains<?, AngleUnit, AngularVelocityUnit> gains) {
     arm.updateGains(SlotConfig.position(gains), GainSlot.ZERO);
   }
 
+  /**
+   * Replaces the turret's profile constraints.
+   *
+   * @param constraints the constraints
+   */
   public void updateConstraints(AngularPositionConstraints constraints) {
     arm.updateConstraints(constraints);
   }
 
-  public void updateAutoAimGains(Gains<VoltageUnit, AngleUnit, AngularVelocityUnit> gains) {
-    feedforwardController.setKs(gains.getKS(Volts));
-    feedforwardController.setKv(gains.getKV(VoltsPerRadianPerSecond));
-    feedforwardController.setKa(gains.getKA(VoltsPerRadianPerSecondSquared));
+  /**
+   * Replaces the aiming feedforward's gains.
+   *
+   * @param gains the gains, in the position loop's output unit per turret angular velocity
+   */
+  public void updateAutoAimGains(Gains<?, AngleUnit, AngularVelocityUnit> gains) {
+    setFeedforwardGains(gains);
   }
 
-  /** The turret's angle, over more than one turn. */
+  private <O extends Unit> void setFeedforwardGains(
+      Gains<O, AngleUnit, AngularVelocityUnit> gains) {
+    O output = gains.baseOutputUnit();
+    feedforwardController.setKs(gains.getKS(output));
+    feedforwardController.setKv(gains.getKV(PerUnit.combine(output, RadiansPerSecond)));
+    feedforwardController.setKa(gains.getKA(PerUnit.combine(output, RadiansPerSecondPerSecond)));
+  }
+
+  /**
+   * Returns the turret's angle, over more than one turn.
+   *
+   * @return the angle
+   */
   public Angle getPosition() {
     return Radians.of(arm.getPosition().in(Radians));
   }
 
+  /**
+   * Returns the turret's angular velocity.
+   *
+   * @return the angular velocity
+   */
   public AngularVelocity getVelocity() {
     return RadiansPerSecond.of(arm.getVelocity().in(RadiansPerSecond));
   }

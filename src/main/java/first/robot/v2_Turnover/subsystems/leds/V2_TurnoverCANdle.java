@@ -2,41 +2,29 @@ package first.robot.v2_Turnover.subsystems.leds;
 
 import static org.wpilib.units.Units.Hertz;
 
-import edu.wpi.team190.gompeilib.io.led.inputs.LEDTelemetryAutoLogged;
 import edu.wpi.team190.gompeilib.io.led.interfaces.LEDIO;
 import edu.wpi.team190.gompeilib.io.led.outputs.AnimationDirection;
 import edu.wpi.team190.gompeilib.io.led.outputs.LEDAnimation;
 import edu.wpi.team190.gompeilib.io.led.outputs.LEDColor;
 import edu.wpi.team190.gompeilib.io.led.outputs.LEDRange;
 import edu.wpi.team190.gompeilib.io.led.outputs.LEDRequest;
-import edu.wpi.team190.gompeilib.logging.Trace;
-import edu.wpi.team190.gompeilib.robot.subsystems.VirtualSubsystem;
+import edu.wpi.team190.gompeilib.robot.subsystems.leds.PrioritizedLEDs;
 import first.robot.v2_Turnover.V2_TurnoverRobotState;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
-import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.system.RobotController;
 import org.wpilib.units.measure.Frequency;
 import org.wpilib.util.Color;
 
-public class V2_TurnoverCANdle extends VirtualSubsystem {
+public class V2_TurnoverCANdle extends PrioritizedLEDs {
   /** The update rate Phoenix gives an animation unless told otherwise. */
   private static final Frequency DEFAULT_UPDATE_FREQUENCY = Hertz.of(20);
 
   /** The frame rate Phoenix gives an animation unless told otherwise. */
   private static final Frequency DEFAULT_FRAME_RATE = Hertz.of(25);
-
-  private final LEDIO io;
-  private final LEDTelemetryAutoLogged inputs;
-
-  private final Trigger lowBatteryTrigger;
-
-  private AnimationType lightType;
-
-  private int loopCycleCount = 0;
-  private boolean estopped = false;
 
   private static LEDRequest solid(Section section, Color color) {
     return new LEDRequest.Solid(section.range(), LEDColor.from(color));
@@ -113,91 +101,73 @@ public class V2_TurnoverCANdle extends VirtualSubsystem {
           DEFAULT_UPDATE_FREQUENCY);
 
   public V2_TurnoverCANdle(LEDIO io) {
-    super();
-    this.io = io;
-    inputs = new LEDTelemetryAutoLogged();
-    lowBatteryTrigger =
+    super(io, ledConfig());
+  }
+
+  /** Clears animation slots, inclusive. */
+  private static void clearSlots(LEDIO leds, int startSlot, int endSlot) {
+    for (int i = startSlot; i <= endSlot; i++) {
+      leds.setControl(new LEDAnimation.ClearAnimation(i, DEFAULT_UPDATE_FREQUENCY));
+    }
+  }
+
+  /** Shows an animation on the main section. */
+  private static Consumer<LEDIO> main(AnimationType type) {
+    return leds -> type.animationSetter.accept(leds, Section.MAIN);
+  }
+
+  private static PrioritizedLEDs.Config ledConfig() {
+    Trigger lowBattery =
         new Trigger(
                 () ->
                     RobotController.getBatteryVoltage()
                         < V2_TurnoverCANdleConstants.LOW_BATTERY_VOLTAGE)
             .debounce(.5);
-    clearSlots(0, 7);
-
-    io.setControl(
-        new LEDAnimation.SingleFade(
-            Section.WHOLE.range(),
-            1,
-            LEDColor.from(Color.WHITE),
-            DEFAULT_FRAME_RATE,
-            DEFAULT_UPDATE_FREQUENCY));
-    lightType = AnimationType.DEFAULT;
-  }
-
-  private void clearSlots(int startSlot, int endSlot) {
-    for (int i = startSlot; i <= endSlot; i++) {
-      io.setControl(new LEDAnimation.ClearAnimation(i, DEFAULT_UPDATE_FREQUENCY));
-    }
-  }
-
-  @Override
-  @Trace
-  public synchronized void periodic() {
-    io.updateInputs(inputs);
-    Logger.processInputs("Leds", inputs);
-
-    Logger.recordOutput("Leds/Animation Type", lightType);
-
-    if (RobotState.isEStopped()) {
-      if (!estopped) {
-        clearSlots(0, 7);
-        AnimationType.E_STOPPED.animationSetter.accept(io, Section.WHOLE);
-        estopped = true;
-      }
-
-      return;
-    }
-
-    if (loopCycleCount <= V2_TurnoverCANdleConstants.MIN_LOOP_CYCLE_COUNT) {
-      loopCycleCount++;
-      return;
-    }
-
-    AnimationType primaryAnimationType = getPrimaryAnimationType();
-
-    if (primaryAnimationType != lightType) {
-      clearSlots(1, 7);
-      primaryAnimationType.animationSetter.accept(io, Section.MAIN);
-      lightType = primaryAnimationType;
-      io.setControl(STATUS_RAINBOW);
-    }
-  }
-
-  private AnimationType getPrimaryAnimationType() {
-    if (RobotState.isDisabled()) {
-      if (lowBatteryTrigger.getAsBoolean()) {
-        return AnimationType.LOW_BATTERY;
-      }
-
-      return AnimationType.DEFAULT;
-    }
-
-    if (V2_TurnoverRobotState.getLedStates().isIntakeCollecting()) {
-      return AnimationType.INTAKE_COLLECTING;
-    }
-
-    if (V2_TurnoverRobotState.getLedStates().isShooterShooting()) {
-      return AnimationType.SHOOTING;
-    }
-
-    if (V2_TurnoverRobotState.getLedStates().isShooterFeeding()) {
-      return AnimationType.FEEDING;
-    }
-
-    if (V2_TurnoverRobotState.getLedStates().isIntakeSlowRolling()) {
-      return AnimationType.INTAKE_SLOWER;
-    }
-
-    return AnimationType.DEFAULT;
+    return PrioritizedLEDs.config()
+        .withName("Leds")
+        .withStartup(
+            AnimationType.DEFAULT.name(),
+            leds -> {
+              clearSlots(leds, 0, 7);
+              leds.setControl(
+                  new LEDAnimation.SingleFade(
+                      Section.WHOLE.range(),
+                      1,
+                      LEDColor.from(Color.WHITE),
+                      DEFAULT_FRAME_RATE,
+                      DEFAULT_UPDATE_FREQUENCY));
+            })
+        // The old CANdle waited one loop past its minimum
+        .withStartupLoops(V2_TurnoverCANdleConstants.MIN_LOOP_CYCLE_COUNT + 1)
+        .onEStop(
+            leds -> {
+              clearSlots(leds, 0, 7);
+              AnimationType.E_STOPPED.animationSetter.accept(leds, Section.WHOLE);
+            })
+        .beforeEachChange(leds -> clearSlots(leds, 1, 7))
+        .afterEachChange(leds -> leds.setControl(STATUS_RAINBOW))
+        .when(
+            AnimationType.LOW_BATTERY.name(),
+            () -> RobotState.isDisabled() && lowBattery.getAsBoolean(),
+            main(AnimationType.LOW_BATTERY))
+        .when(AnimationType.DEFAULT.name(), RobotState::isDisabled, main(AnimationType.DEFAULT))
+        .when(
+            AnimationType.INTAKE_COLLECTING.name(),
+            () -> V2_TurnoverRobotState.getLedStates().isIntakeCollecting(),
+            main(AnimationType.INTAKE_COLLECTING))
+        .when(
+            AnimationType.SHOOTING.name(),
+            () -> V2_TurnoverRobotState.getLedStates().isShooterShooting(),
+            main(AnimationType.SHOOTING))
+        .when(
+            AnimationType.FEEDING.name(),
+            () -> V2_TurnoverRobotState.getLedStates().isShooterFeeding(),
+            main(AnimationType.FEEDING))
+        .when(
+            AnimationType.INTAKE_SLOWER.name(),
+            () -> V2_TurnoverRobotState.getLedStates().isIntakeSlowRolling(),
+            main(AnimationType.INTAKE_SLOWER))
+        .otherwise(AnimationType.DEFAULT.name(), main(AnimationType.DEFAULT))
+        .build();
   }
 }

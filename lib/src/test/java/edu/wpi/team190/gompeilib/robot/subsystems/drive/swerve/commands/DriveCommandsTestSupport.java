@@ -22,11 +22,11 @@ import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularVelocityUnit;
 
 /** Shared drive constants and a mocked drive for the swerve drive command tests. */
-final class DriveCommandsTestSupport {
+public final class DriveCommandsTestSupport {
   static final double MAX_LINEAR = 4.0;
   static final double MAX_ANGULAR = 8.0;
   static final double DEADBAND = 0.1;
-  static final double TOLERANCE = 1e-9;
+  public static final double TOLERANCE = 1e-9;
 
   private DriveCommandsTestSupport() {}
 
@@ -64,7 +64,7 @@ final class DriveCommandsTestSupport {
         .build();
   }
 
-  static SwerveDriveConstants constants() {
+  public static SwerveDriveConstants constants() {
     return constants(rotationGains("drive/rotation", 4.0));
   }
 
@@ -112,7 +112,7 @@ final class DriveCommandsTestSupport {
   }
 
   /** A drive with fixed max speeds that measures no motion. */
-  static SwerveDrive drive() {
+  public static SwerveDrive drive() {
     SwerveDrive drive = mock(SwerveDrive.class);
     when(drive.getMaxLinearSpeedMetersPerSec()).thenReturn(MAX_LINEAR);
     when(drive.getMaxAngularSpeedRadPerSec()).thenReturn(MAX_ANGULAR);

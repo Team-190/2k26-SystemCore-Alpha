@@ -1,4 +1,4 @@
-package first.robot.shared.commands;
+package edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.choreo;
 
 import static org.wpilib.units.Units.*;
 
@@ -25,8 +25,7 @@ import org.wpilib.units.LinearVelocityUnit;
 
 /**
  * Follows Choreo trajectories with a {@link SwerveDrive}: each sample's velocity, plus PID on its
- * field position and heading, using the drive's auto gains. GompeiLib's drive follows only
- * PathPlanner paths until there's a ChoreoLib 2027 build it can depend on.
+ * field position and heading, using the drive's auto gains by default.
  */
 public class ChoreoFollower {
   private final SwerveDrive drive;

@@ -1,7 +1,5 @@
 package first.robot.v3_Horse.commands;
 
-import static org.wpilib.units.Units.MetersPerSecondPerSecond;
-
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDrive;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConstants;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConstants.AutoAlignConstants;
@@ -43,14 +41,7 @@ public final class V3_HorseDriveCommands {
       Supplier<Pose2d> robotPoseSupplier,
       Supplier<Pose2d> targetPose,
       AutoAlignConstants constants) {
-    return new V3_HorseAutoAlignCommands(
-        drive,
-        targetPose,
-        () -> true,
-        robotPoseSupplier,
-        constants,
-        // Must be finite: alpha-7 TrapezoidProfile computes inf * 0 = NaN otherwise
-        constants.xConstraints().maxAcceleration().get().in(MetersPerSecondPerSecond));
+    return SwerveDriveCommands.autoAlign(drive, constants, robotPoseSupplier, targetPose);
   }
 
   public static Command autoAlignTowerCommand(

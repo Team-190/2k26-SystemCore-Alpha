@@ -1,10 +1,15 @@
-package first.robot.util.CV2_input;
+package edu.wpi.team190.gompeilib.input;
 
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.button.CommandGamepad;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.event.EventLoop;
 
+/**
+ * An X-keys 80-key panel, set up to report each key as a row button (11 to 18 for rows a to h, top
+ * to bottom) and a column button (1 to 10, left to right). Each key's trigger is true while both
+ * its row and its column are pressed: {@code b9()} is the key in the second row, ninth column.
+ */
 @SuppressWarnings("MethodName")
 public class XKeysInput extends CommandGamepad {
   /**
@@ -16,7 +21,7 @@ public class XKeysInput extends CommandGamepad {
     super(port);
   }
 
-  // Rows are lettered a-h from top to bottom
+  /** The rows' buttons, lettered a-h from top to bottom. */
   public enum Rows {
     ka(11),
     kb(12),
@@ -33,7 +38,7 @@ public class XKeysInput extends CommandGamepad {
     }
   }
 
-  // Columns are numbered 1-10 from left to right
+  /** The columns' buttons, numbered 1-10 from left to right. */
   public enum Cols {
     k1(1),
     k2(2),

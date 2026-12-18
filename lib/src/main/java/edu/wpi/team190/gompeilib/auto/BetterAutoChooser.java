@@ -1,4 +1,4 @@
-package first.robot.util;
+package edu.wpi.team190.gompeilib.auto;
 
 import choreo.auto.AutoRoutine;
 import java.util.HashMap;
@@ -130,7 +130,8 @@ public class BetterAutoChooser {
     }
     boolean dsValid = RobotState.isDisabled() && MatchState.getAlliance().isPresent();
     if (dsValid || force) {
-      if (!autoRoutines.containsKey(selected) && !selected.equals(DO_NOTHING_NAME)) {
+      // The do-nothing option is always registered, so it never counts as missing
+      if (!autoRoutines.containsKey(selected)) {
         selected = DO_NOTHING_NAME;
         selectedNonexistentAuto.set(true);
       } else {

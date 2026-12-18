@@ -6,7 +6,6 @@ import static org.wpilib.units.Units.Volts;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.physics.MechanismSim;
-import edu.wpi.team190.gompeilib.io.physics.PlantMechanismSim;
 import edu.wpi.team190.gompeilib.robot.mechanisms.arm.Arm;
 import edu.wpi.team190.gompeilib.robot.mechanisms.arm.ArmConstants;
 import first.robot.shared.subsystems.climber.ClimberConstants.ClimberGoal;
@@ -30,30 +29,22 @@ public class Climber extends SubsystemBase {
   private boolean isClimbed; // TODO: Update this
 
   /**
+   * Builds the physics model for simulating the climber. It starts at zero, where the climber seeds
+   * its encoder.
+   *
+   * @param constants the climber's constants
+   * @return the physics model
+   */
+  public static MechanismSim simMechanism(ArmConstants constants) {
+    return Arm.simMechanism(constants, Radians.zero());
+  }
+
+  /**
    * Creates a climber.
    *
    * @param motorFactory how to build the climber's motor
    * @param constants the climber's constants, from {@link ClimberConstants#climberConstants}
    */
-  /**
-   * The climber's physics sim. Unlike {@link Arm#simMechanism}, which starts the arm at its minimum
-   * angle, it starts the climber at zero, where the climber seeds its encoder, so the sim and the
-   * encoder agree from the first loop.
-   *
-   * @param constants the climber's constants
-   * @return the climber's physics sim
-   */
-  public static MechanismSim simMechanism(ArmConstants constants) {
-    ArmConstants.ArmParameters parameters = constants.armParameters;
-    return new PlantMechanismSim(
-        parameters.armGearbox(),
-        constants.motor.gearRatio,
-        parameters.plant(),
-        parameters.minAngle(),
-        parameters.maxAngle(),
-        Radians.zero());
-  }
-
   public Climber(MotorIOFactory motorFactory, ArmConstants constants) {
     setName("Climber");
     this.constants = constants;

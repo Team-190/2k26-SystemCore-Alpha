@@ -5,16 +5,16 @@ import static org.wpilib.units.Units.*;
 
 import choreo.auto.AutoRoutine;
 import choreo.auto.AutoTrajectory;
+import edu.wpi.team190.gompeilib.auto.BetterAutoChooser;
 import edu.wpi.team190.gompeilib.control.Gains;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDrive;
+import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.choreo.ChoreoFollower;
 import first.robot.shared.commands.AdjustPathCommand;
-import first.robot.shared.commands.ChoreoFollower;
 import first.robot.shared.commands.DriveCommands;
 import first.robot.shared.subsystems.climber.Climber;
 import first.robot.shared.subsystems.climber.ClimberConstants.ClimberGoal;
 import first.robot.shared.subsystems.intake.Intake;
 import first.robot.util.AllianceFlipUtil;
-import first.robot.util.BetterAutoChooser;
 import first.robot.v1_DoomSpiral.V1_DoomSpiralConstants;
 import first.robot.v1_DoomSpiral.V1_DoomSpiralRobotState;
 import first.robot.v1_DoomSpiral.commands.V1_DoomSpiralCompositeCommands;

@@ -1,6 +1,7 @@
 package edu.wpi.team190.gompeilib.robot.subsystems.vision.io;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.limelightvision.FiducialTarget;
@@ -201,5 +202,16 @@ public class CameraIOTest {
     assertNotNull(customDet.toString());
     assertEquals(customDet.hashCode(), customDet.hashCode());
     assertEquals(customDet, customDet);
+  }
+
+  @Test
+  public void testLimelightEstimateWithoutAPoseOrTags() {
+    // A Limelight estimate whose pose and tag array were never filled in
+    com.limelightvision.PoseEstimate blank = mock(com.limelightvision.PoseEstimate.class);
+    assertNull(blank.pose);
+    assertNull(blank.rawFiducials);
+
+    assertEquals(Pose2d.ZERO, new CameraIO.PoseEstimate(blank).pose());
+    assertEquals(0, CameraIO.RawFiducial.of(blank).length);
   }
 }

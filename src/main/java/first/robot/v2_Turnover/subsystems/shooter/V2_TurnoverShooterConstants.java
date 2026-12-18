@@ -21,9 +21,8 @@ import edu.wpi.team190.gompeilib.io.physics.PlantCharacterization;
 import edu.wpi.team190.gompeilib.robot.common.homing.CurrentHoming;
 import edu.wpi.team190.gompeilib.robot.mechanisms.arm.ArmConstants;
 import edu.wpi.team190.gompeilib.robot.mechanisms.flywheel.GenericFlywheelConstants;
+import edu.wpi.team190.gompeilib.robot.mechanisms.turret.TurretConstants;
 import first.robot.FieldConstants;
-import first.robot.shared.subsystems.turret.TurretConstants;
-import first.robot.shared.subsystems.turret.TurretConstants.TurretAngleCalculation;
 import first.robot.v2_Turnover.V2_TurnoverConstants;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -314,12 +313,6 @@ public class V2_TurnoverShooterConstants {
                   .withKS(Volts.of(0.5))
                   .withKV(VoltsPerRadianPerSecond.ofNative(0.1))
                   .withKA(VoltsPerRadianPerSecondSquared.ofNative(0.025))
-                  .build())
-          .withTurretAngleCalculation(
-              TurretAngleCalculation.builder()
-                  .withGear0ToothCount(86)
-                  .withGear1ToothCount(13)
-                  .withGear2ToothCount(14)
                   .build())
           .build();
 

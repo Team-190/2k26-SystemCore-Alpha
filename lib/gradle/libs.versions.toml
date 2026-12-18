@@ -3,7 +3,7 @@
 wpilib = "2027.0.0-alpha-8"
 wpilib-jni = "2027.0.0-alpha-8"
 phoenix6 = "26.70.0-alpha-2"
-# choreo = "2027.0.0-alpha-3" # Now WPILib 2027 alpha-7 compatible; re-enable once confirmed.
+choreo = "2027.0.0-alpha-3"
 aspectj = "1.9.25.1"
 advantagekit = "27.0.0-alpha-7"
 quickbuf = "1.4"
@@ -44,8 +44,8 @@ wpilib-hal-jni = { group = "org.wpilib.hal", name = "hal-cpp", version.ref = "wp
 # CTRE Phoenix 6/Pro
 phoenix6 = { group = "com.ctre.phoenix6", name = "wpiapi-java", version.ref = "phoenix6" }
 
-# Choreo (no WPILib 2027 alpha compatible release yet; see [versions])
-# choreo = { group = "choreo", name = "ChoreoLib-java", version.ref = "choreo" }
+# Choreo
+choreo = { group = "choreo", name = "ChoreoLib-java", version.ref = "choreo" }
 
 # PathplannerLib
 pathplanner = { group = "com.pathplanner.lib", name = "PathplannerLib-java", version.ref = "pathplanner" }
