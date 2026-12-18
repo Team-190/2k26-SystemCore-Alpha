@@ -8,16 +8,10 @@ public final class Constants {
   public static final double LOOP_PERIOD_SECONDS = 0.005;
 
   public static RobotMode getMode() {
-    switch (RobotConfig.ROBOT) {
-      case V3_Horse:
-        return RobotBase.isReal() ? RobotMode.REAL : RobotMode.REPLAY;
-
-      case V3_Horse_SIM:
-        return RobotMode.SIM;
-
-      default:
-        return RobotMode.REAL;
+    if (RobotConfig.ROBOT.isSim()) {
+      return RobotMode.SIM;
     }
+    return RobotBase.isReal() ? RobotMode.REAL : RobotMode.REPLAY;
   }
 
   public static void main(String... args) {

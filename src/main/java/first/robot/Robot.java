@@ -4,14 +4,23 @@
 
 package first.robot;
 
+import choreo.Choreo;
 import com.ctre.phoenix6.SignalLogger;
+import com.pathplanner.lib.pathfinding.Pathfinding;
 import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixUtil;
 import edu.wpi.team190.gompeilib.logging.LoopWatchdogs;
+import edu.wpi.team190.gompeilib.robot.RobotContainer;
 import edu.wpi.team190.gompeilib.robot.subsystems.VirtualSubsystem;
 import first.robot.util.Elastic;
 import first.robot.util.HubActivePeriod;
+import first.robot.util.LocalADStarAK;
+import first.robot.v0_Funky.V0_FunkyRobotContainer;
+import first.robot.v1_DoomSpiral.V1_DoomSpiralRobotContainer;
+import first.robot.v2_Turnover.V2_TurnoverRobotContainer;
 import first.robot.v3_Horse.V3_HorseRobotContainer;
+import java.io.File;
+import java.lang.reflect.Method;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
@@ -20,11 +29,15 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
+import org.wpilib.system.Filesystem;
+import org.wpilib.system.Timer;
 
 public class Robot extends LoggedRobot {
+  private static double startupTimestamp = Double.NEGATIVE_INFINITY;
+
   private Command autonomousCommand;
 
-  private final V3_HorseRobotContainer robotContainer;
+  private final RobotContainer robotContainer;
 
   public Robot() {
     super(Constants.LOOP_PERIOD_SECONDS);
@@ -60,7 +73,38 @@ public class Robot extends LoggedRobot {
     // Start AdvantageKit logger
     Logger.start();
     GompeiLib.init(Constants.getMode(), Constants.TUNING_MODE, Constants.LOOP_PERIOD_SECONDS);
-    robotContainer = new V3_HorseRobotContainer();
+    Pathfinding.setPathfinder(new LocalADStarAK());
+    setChoreoDirectory();
+    robotContainer =
+        switch (RobotConfig.ROBOT) {
+          case V0_Funky, V0_Funky_SIM -> new V0_FunkyRobotContainer();
+          case V1_DoomSpiral, V1_DoomSpiral_SIM -> new V1_DoomSpiralRobotContainer();
+          case V2_Turnover, V2_Turnover_SIM -> new V2_TurnoverRobotContainer();
+          case V3_Horse, V3_Horse_SIM -> new V3_HorseRobotContainer();
+        };
+
+    startupTimestamp = Timer.getTimestamp();
+  }
+
+  /** Whether the robot started under 45 s ago, so the JIT may still be warming up. */
+  public static boolean isJitting() {
+    return Timer.getTimestamp() - startupTimestamp <= 45.0;
+  }
+
+  /**
+   * Points Choreo at this robot's trajectories, in {@code deploy/<robot>/choreo}. ChoreoLib only
+   * reads {@code deploy/choreo}, and its setter is package-private.
+   */
+  private static void setChoreoDirectory() {
+    File directory =
+        new File(Filesystem.getDeployDirectory(), RobotConfig.ROBOT.deployDirectory() + "/choreo");
+    try {
+      Method setChoreoDir = Choreo.class.getDeclaredMethod("setChoreoDir", File.class);
+      setChoreoDir.setAccessible(true);
+      setChoreoDir.invoke(null, directory);
+    } catch (ReflectiveOperationException e) {
+      throw new RuntimeException("Failed to set the Choreo directory", e);
+    }
   }
 
   @Override
