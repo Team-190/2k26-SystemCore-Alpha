@@ -7,8 +7,10 @@ import com.pathplanner.lib.commands.FollowPathCommand;
 import com.pathplanner.lib.commands.PathfindingCommand;
 import com.pathplanner.lib.util.PathPlannerLogging;
 import edu.wpi.team190.gompeilib.command.ContinuousConditionalCommand;
-import edu.wpi.team190.gompeilib.input.XKeysInput;
-import edu.wpi.team190.gompeilib.input.XboxElite2Input;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightModel;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.MonocularCameraIOLimelight;
+import edu.wpi.team190.gompeilib.io.gamepad.XKeysInput;
+import edu.wpi.team190.gompeilib.io.gamepad.XboxElite2Input;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
 import edu.wpi.team190.gompeilib.io.gyro.phoenix.GyroIOPigeon2;
 import edu.wpi.team190.gompeilib.io.led.interfaces.LEDIO;
@@ -34,10 +36,8 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.Joystick
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.SwerveDriveCommands;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleHardwareTalonFX;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.Vision;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConstants.StaticLimelightConfig;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.camera.CameraStaticLimelight;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.io.CameraIO;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.io.CameraIOLimelight;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCamera;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConfig;
 import first.robot.Constants;
 import first.robot.FieldConstants;
 import first.robot.RobotConfig;
@@ -156,16 +156,20 @@ public class V2_TurnoverRobotContainer implements RobotContainer {
                   () -> staticShooter);
           vision =
               new Vision(
+                  VisionConfig.DEFAULT,
                   () -> FieldConstants.tagLayoutType.getLayout(),
-                  limelight(
-                      new CameraIOLimelight(V2_TurnoverConstants.LIMELIGHT_INTAKE_CONFIG),
-                      V2_TurnoverConstants.LIMELIGHT_INTAKE_CONFIG),
-                  limelight(
-                      new CameraIOLimelight(V2_TurnoverConstants.LIMELIGHT_LEFT_CONFIG),
-                      V2_TurnoverConstants.LIMELIGHT_LEFT_CONFIG),
-                  limelight(
-                      new CameraIOLimelight(V2_TurnoverConstants.LIMELIGHT_RIGHT_CONFIG),
-                      V2_TurnoverConstants.LIMELIGHT_RIGHT_CONFIG));
+                  V2_TurnoverRobotState::getHeading,
+                  drive::getMeasuredChassisVelocities,
+                  V2_TurnoverRobotState::addLocalizerVisionMeasurement,
+                  new VisionCamera(
+                      V2_TurnoverConstants.LIMELIGHT_INTAKE_CONFIG,
+                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)),
+                  new VisionCamera(
+                      V2_TurnoverConstants.LIMELIGHT_LEFT_CONFIG,
+                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)),
+                  new VisionCamera(
+                      V2_TurnoverConstants.LIMELIGHT_RIGHT_CONFIG,
+                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)));
           leds = new V2_TurnoverCANdle(new LEDIOCANdle(V2_TurnoverCANdleConstants.LED_CONFIG));
           break;
 
@@ -276,10 +280,20 @@ public class V2_TurnoverRobotContainer implements RobotContainer {
     if (vision == null) {
       vision =
           new Vision(
+              VisionConfig.DEFAULT,
               () -> FieldConstants.tagLayoutType.getLayout(),
-              limelight(new CameraIO() {}, V2_TurnoverConstants.LIMELIGHT_INTAKE_CONFIG),
-              limelight(new CameraIO() {}, V2_TurnoverConstants.LIMELIGHT_LEFT_CONFIG),
-              limelight(new CameraIO() {}, V2_TurnoverConstants.LIMELIGHT_RIGHT_CONFIG));
+              V2_TurnoverRobotState::getHeading,
+              drive::getMeasuredChassisVelocities,
+              V2_TurnoverRobotState::addLocalizerVisionMeasurement,
+              new VisionCamera(
+                  V2_TurnoverConstants.LIMELIGHT_INTAKE_CONFIG,
+                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)),
+              new VisionCamera(
+                  V2_TurnoverConstants.LIMELIGHT_LEFT_CONFIG,
+                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)),
+              new VisionCamera(
+                  V2_TurnoverConstants.LIMELIGHT_RIGHT_CONFIG,
+                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)));
     }
     if (leds == null) {
       leds =
@@ -308,16 +322,6 @@ public class V2_TurnoverRobotContainer implements RobotContainer {
     configureButtonBindings();
     configureAutos();
     configureFuelSim();
-  }
-
-  private CameraStaticLimelight limelight(CameraIO io, StaticLimelightConfig config) {
-    return new CameraStaticLimelight(
-        io,
-        config,
-        V2_TurnoverRobotState::getHeading,
-        drive::getMeasuredChassisVelocities,
-        List.of(V2_TurnoverRobotState::addLocalizerVisionMeasurement),
-        List.of());
   }
 
   /** Updates the robot state from the drive every loop, right after the drive's own periodic. */

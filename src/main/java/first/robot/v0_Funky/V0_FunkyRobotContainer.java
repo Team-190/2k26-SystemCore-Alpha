@@ -2,7 +2,9 @@ package first.robot.v0_Funky;
 
 import static org.wpilib.units.Units.Volts;
 
-import edu.wpi.team190.gompeilib.input.XKeysInput;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightModel;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.MonocularCameraIOLimelight;
+import edu.wpi.team190.gompeilib.io.gamepad.XKeysInput;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
 import edu.wpi.team190.gompeilib.io.gyro.phoenix.GyroIOPigeon2;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
@@ -20,9 +22,8 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.DriveSti
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.SwerveDriveCommands;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleHardwareTalonFX;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.Vision;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.camera.CameraStaticLimelight;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.io.CameraIO;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.io.CameraIOLimelight;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCamera;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConfig;
 import first.robot.Constants;
 import first.robot.FieldConstants;
 import first.robot.RobotConfig;
@@ -32,7 +33,6 @@ import first.robot.v0_Funky.subsystems.feeder.Feeder;
 import first.robot.v0_Funky.subsystems.feeder.FeederConstants;
 import first.robot.v0_Funky.subsystems.shooter.V0_FunkyShooter;
 import first.robot.v0_Funky.subsystems.shooter.V0_FunkyShooterConstants;
-import java.util.List;
 import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
@@ -84,14 +84,14 @@ public class V0_FunkyRobotContainer implements RobotContainer {
           // The feeder wasn't wired on the real robot; it falls back to the replay IO below
           vision =
               new Vision(
+                  VisionConfig.DEFAULT,
                   () -> FieldConstants.tagLayoutType.getLayout(),
-                  new CameraStaticLimelight(
-                      new CameraIOLimelight(V0_FunkyConstants.LIMELIGHT_CONFIG),
+                  V0_FunkyRobotState::getHeading,
+                  drive::getMeasuredChassisVelocities,
+                  V0_FunkyRobotState::addFieldLocalizerVisionMeasurement,
+                  new VisionCamera(
                       V0_FunkyConstants.LIMELIGHT_CONFIG,
-                      V0_FunkyRobotState::getHeading,
-                      drive::getMeasuredChassisVelocities,
-                      List.of(V0_FunkyRobotState::addFieldLocalizerVisionMeasurement),
-                      List.of()));
+                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)));
           break;
 
         case V0_Funky_SIM:
@@ -152,14 +152,14 @@ public class V0_FunkyRobotContainer implements RobotContainer {
     if (vision == null) {
       vision =
           new Vision(
+              VisionConfig.DEFAULT,
               () -> FieldConstants.tagLayoutType.getLayout(),
-              new CameraStaticLimelight(
-                  new CameraIO() {},
+              V0_FunkyRobotState::getHeading,
+              drive::getMeasuredChassisVelocities,
+              V0_FunkyRobotState::addFieldLocalizerVisionMeasurement,
+              new VisionCamera(
                   V0_FunkyConstants.LIMELIGHT_CONFIG,
-                  V0_FunkyRobotState::getHeading,
-                  drive::getMeasuredChassisVelocities,
-                  List.of(V0_FunkyRobotState::addFieldLocalizerVisionMeasurement),
-                  List.of()));
+                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)));
     }
 
     configureButtonBindings();

@@ -21,14 +21,20 @@ import edu.wpi.team190.gompeilib.control.Gains;
 import edu.wpi.team190.gompeilib.control.constraints.AngularPositionConstraints;
 import edu.wpi.team190.gompeilib.control.constraints.LinearConstraints;
 import edu.wpi.team190.gompeilib.io.base.CANBusId;
+import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraMount;
+import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraPipeline;
+import edu.wpi.team190.gompeilib.io.camera.monocular.config.MonocularCameraConfig;
+import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PipelineType;
 import edu.wpi.team190.gompeilib.io.phoenix.CANBuses;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConstants;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConstants.DriveConfig;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveModuleConfig;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleConstantsConversions;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConstants.StaticLimelightConfig;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.camera.CameraType;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCameraConfig;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionStdDevs;
 import edu.wpi.team190.gompeilib.tuning.GompeiTunables;
+import java.util.List;
+import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.system.DCMotor;
@@ -205,46 +211,52 @@ public class V3_HorseConstants {
           .withOperatorDeadband(OPERATOR_DEADBAND)
           .build();
 
-  public static final StaticLimelightConfig LIMELIGHT_SHOOTER_CONFIG =
-      StaticLimelightConfig.builder()
-          .key("shooter")
-          .cameraType(CameraType.LIMELIGHT_4)
-          .horizontalFOV(CameraType.LIMELIGHT_4.horizontalFOV)
-          .verticalFOV(CameraType.LIMELIGHT_4.verticalFOV)
-          .megatagXYStdev(CameraType.LIMELIGHT_4.megatagXY)
-          .metatagThetaStdev(CameraType.LIMELIGHT_4.theta)
-          .megatag2XYStdev(CameraType.LIMELIGHT_4.megatag2XY)
-          .robotToCameraTransform(
-              new Transform3d(
-                  -0.321,
-                  0,
-                  0.391,
-                  new Rotation3d(
-                      Units.degreesToRadians(0),
-                      Units.degreesToRadians(-20),
-                      Units.degreesToRadians(180))))
-          .enableRewind(true)
+  /** The pipeline every Limelight runs: AprilTags in slot 0. */
+  private static final List<CameraPipeline> LIMELIGHT_PIPELINES =
+      List.of(new CameraPipeline.Stored("AprilTags", 0, PipelineType.FIDUCIAL));
+
+  public static final VisionCameraConfig LIMELIGHT_SHOOTER_CONFIG =
+      VisionCameraConfig.builder()
+          .withCamera(
+              MonocularCameraConfig.builder()
+                  .withName("limelight-shooter")
+                  .withMount(
+                      new CameraMount.Fixed(
+                          Pose3d.ZERO.transformBy(
+                              new Transform3d(
+                                  -0.321,
+                                  0,
+                                  0.391,
+                                  new Rotation3d(
+                                      Units.degreesToRadians(0),
+                                      Units.degreesToRadians(-20),
+                                      Units.degreesToRadians(180))))))
+                  .withPipelines(LIMELIGHT_PIPELINES)
+                  .withRewindEnabled(true)
+                  .build())
+          .withStdDevs(new VisionStdDevs(0.05, 10.0, 0.05))
           .build();
 
-  public static final StaticLimelightConfig LIMELIGHT_LEFT_CONFIG =
-      StaticLimelightConfig.builder()
-          .key("left")
-          .cameraType(CameraType.LIMELIGHT_4)
-          .horizontalFOV(CameraType.LIMELIGHT_4.horizontalFOV)
-          .verticalFOV(CameraType.LIMELIGHT_4.verticalFOV)
-          .megatagXYStdev(CameraType.LIMELIGHT_4.megatagXY)
-          .metatagThetaStdev(CameraType.LIMELIGHT_4.theta)
-          .megatag2XYStdev(CameraType.LIMELIGHT_4.megatag2XY)
-          .robotToCameraTransform(
-              new Transform3d(
-                  -0.016925,
-                  0.343076,
-                  0.209285,
-                  new Rotation3d(
-                      Units.degreesToRadians(0),
-                      Units.degreesToRadians(-30),
-                      Units.degreesToRadians(90))))
-          .enableRewind(true)
+  public static final VisionCameraConfig LIMELIGHT_LEFT_CONFIG =
+      VisionCameraConfig.builder()
+          .withCamera(
+              MonocularCameraConfig.builder()
+                  .withName("limelight-left")
+                  .withMount(
+                      new CameraMount.Fixed(
+                          Pose3d.ZERO.transformBy(
+                              new Transform3d(
+                                  -0.016925,
+                                  0.343076,
+                                  0.209285,
+                                  new Rotation3d(
+                                      Units.degreesToRadians(0),
+                                      Units.degreesToRadians(-30),
+                                      Units.degreesToRadians(90))))))
+                  .withPipelines(LIMELIGHT_PIPELINES)
+                  .withRewindEnabled(true)
+                  .build())
+          .withStdDevs(new VisionStdDevs(0.05, 10.0, 0.05))
           .build();
 
   public static final double AUTO_CORRECTION_THRESHOLD_METERS = 0.2;

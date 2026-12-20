@@ -35,6 +35,8 @@ public class TestContractEnforcerTest {
           // Shared typed gains in Phoenix slot units for the motor and mechanism tests
           "edu/wpi/team190/gompeilib/control/TestGains.java",
           "edu/wpi/team190/gompeilib/io/IOTestSupport.java",
+          // Shared camera builder fixtures for the camera tests
+          "edu/wpi/team190/gompeilib/io/camera/monocular/Cameras.java",
           // Shared motor fixture and all-capability test mechanism for the mechanism-layer tests
           "edu/wpi/team190/gompeilib/robot/common/core/MechanismTestSupport.java",
           // Shared drive constants and mocked drive for the swerve drive command tests

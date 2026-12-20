@@ -1,9 +1,11 @@
 package first.robot.v1_DoomSpiral;
 
 import edu.wpi.team190.gompeilib.auto.BetterAutoChooser;
-import edu.wpi.team190.gompeilib.input.XKeysInput;
-import edu.wpi.team190.gompeilib.input.XboxElite2Input;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightModel;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.MonocularCameraIOLimelight;
 import edu.wpi.team190.gompeilib.io.encoder.phoenix.AbsoluteEncoderIOCANcoder;
+import edu.wpi.team190.gompeilib.io.gamepad.XKeysInput;
+import edu.wpi.team190.gompeilib.io.gamepad.XboxElite2Input;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
 import edu.wpi.team190.gompeilib.io.gyro.phoenix.GyroIOPigeon2;
 import edu.wpi.team190.gompeilib.io.led.interfaces.LEDIO;
@@ -28,9 +30,8 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.DriveSti
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.SwerveDriveCommands;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleHardwareTalonFX;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.Vision;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.camera.CameraStaticLimelight;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.io.CameraIO;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.io.CameraIOLimelight;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCamera;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConfig;
 import first.robot.Constants;
 import first.robot.FieldConstants;
 import first.robot.RobotConfig;
@@ -159,21 +160,17 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
           shooter = new V1_DoomSpiralShooter(MotorIOTalonFX.FACTORY, MotorIOTalonFX.FACTORY);
           vision =
               new Vision(
+                  VisionConfig.DEFAULT,
                   () -> FieldConstants.tagLayoutType.getLayout(),
-                  new CameraStaticLimelight(
-                      new CameraIOLimelight(V1_DoomSpiralConstants.LIMELIGHT_SHOOTER_CONFIG),
+                  V1_DoomSpiralRobotState::getHeading,
+                  drive::getMeasuredChassisVelocities,
+                  V1_DoomSpiralRobotState::addLocalizerVisionMeasurement,
+                  new VisionCamera(
                       V1_DoomSpiralConstants.LIMELIGHT_SHOOTER_CONFIG,
-                      V1_DoomSpiralRobotState::getHeading,
-                      drive::getMeasuredChassisVelocities,
-                      List.of(V1_DoomSpiralRobotState::addLocalizerVisionMeasurement),
-                      List.of()),
-                  new CameraStaticLimelight(
-                      new CameraIOLimelight(V1_DoomSpiralConstants.LIMELIGHT_CLIMBER_CONFIG),
+                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)),
+                  new VisionCamera(
                       V1_DoomSpiralConstants.LIMELIGHT_CLIMBER_CONFIG,
-                      V1_DoomSpiralRobotState::getHeading,
-                      drive::getMeasuredChassisVelocities,
-                      List.of(V1_DoomSpiralRobotState::addLocalizerVisionMeasurement),
-                      List.of()));
+                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)));
           leds = new V1_DoomSpiralCANdle(new LEDIOCANdle(V1_DoomSpiralCANdleConstants.LED_CONFIG));
           break;
 
@@ -292,21 +289,17 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
     if (vision == null) {
       vision =
           new Vision(
+              VisionConfig.DEFAULT,
               () -> FieldConstants.tagLayoutType.getLayout(),
-              new CameraStaticLimelight(
-                  new CameraIO() {},
+              V1_DoomSpiralRobotState::getHeading,
+              drive::getMeasuredChassisVelocities,
+              V1_DoomSpiralRobotState::addLocalizerVisionMeasurement,
+              new VisionCamera(
                   V1_DoomSpiralConstants.LIMELIGHT_SHOOTER_CONFIG,
-                  V1_DoomSpiralRobotState::getHeading,
-                  drive::getMeasuredChassisVelocities,
-                  List.of(V1_DoomSpiralRobotState::addLocalizerVisionMeasurement),
-                  List.of()),
-              new CameraStaticLimelight(
-                  new CameraIO() {},
+                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)),
+              new VisionCamera(
                   V1_DoomSpiralConstants.LIMELIGHT_CLIMBER_CONFIG,
-                  V1_DoomSpiralRobotState::getHeading,
-                  drive::getMeasuredChassisVelocities,
-                  List.of(V1_DoomSpiralRobotState::addLocalizerVisionMeasurement),
-                  List.of()));
+                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)));
     }
 
     if (leds == null) {

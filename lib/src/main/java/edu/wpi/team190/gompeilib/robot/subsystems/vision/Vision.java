@@ -1,58 +1,102 @@
 package edu.wpi.team190.gompeilib.robot.subsystems.vision;
 
+import static org.wpilib.units.Units.Radians;
+import static org.wpilib.units.Units.RadiansPerSecond;
+
+import edu.wpi.team190.gompeilib.logging.Trace;
 import edu.wpi.team190.gompeilib.robot.subsystems.VirtualSubsystem;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.camera.Camera;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.io.CameraIOLimelight;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.data.VisionPoseObservation;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
-import lombok.Getter;
+import org.littletonrobotics.junction.Logger;
 import org.wpilib.fields.Field;
-import org.wpilib.fields.FieldTag;
-import org.wpilib.networktables.NetworkTable;
-import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
- * A class to contain all the {@link Camera Camera}s for a robot and methods to interact with them.
- * A vision object publishes the data about the field to the robot, and runs the periodic method for
- * all of its cameras.
+ * Localizes the robot from its cameras. Each cycle every camera is sent the robot's heading, read,
+ * and its poses filtered and weighed (see {@link VisionPoseFilter}); the accepted measurements of
+ * all cameras go to one consumer, such as a pose estimator. Each camera logs under {@code
+ * Vision/Cameras/<name>}.
  */
 public class Vision extends VirtualSubsystem {
-  @Getter private final Camera[] cameras;
-  @Getter private final Supplier<Field> fieldLayoutSupplier;
+  private final List<VisionCamera> cameras;
+  private final List<VisionPoseFilter> filters = new ArrayList<>();
+  private final Supplier<Field> field;
+  private final Supplier<Rotation2d> heading;
+  private final Supplier<ChassisVelocities> velocities;
+  private final Consumer<List<VisionPoseObservation>> measurements;
 
-  public Vision(Supplier<Field> fieldLayoutSupplier, Camera... cameras) {
-    this.cameras = cameras;
-    this.fieldLayoutSupplier = fieldLayoutSupplier;
-
-    for (Camera camera : cameras) {
-      if (camera.getFieldLayoutSupplier() == null) {
-        camera.setFieldLayoutSupplier(fieldLayoutSupplier);
-      }
-    }
-
-    NetworkTable fieldTable = NetworkTableInstance.getDefault().getTable("field");
-
-    for (FieldTag tag : fieldLayoutSupplier.get().getTags()) {
-      fieldTable
-          .getDoubleArrayTopic("tag_" + tag.getID())
-          .publish()
-          .set(
-              new double[] {
-                tag.getPose().getX(),
-                tag.getPose().getY(),
-                tag.getPose().getZ(),
-                tag.getPose().getRotation().getQuaternion().getW(),
-                tag.getPose().getRotation().getQuaternion().getX(),
-                tag.getPose().getRotation().getQuaternion().getY(),
-                tag.getPose().getRotation().getQuaternion().getZ()
-              });
+  /**
+   * Creates vision.
+   *
+   * @param config how poses are accepted and weighed
+   * @param field the field, for bounds
+   * @param heading the robot's field-relative heading
+   * @param velocities the robot's robot-relative velocities
+   * @param measurements receives each cycle's accepted measurements
+   * @param cameras the cameras
+   */
+  public Vision(
+      VisionConfig config,
+      Supplier<Field> field,
+      Supplier<Rotation2d> heading,
+      Supplier<ChassisVelocities> velocities,
+      Consumer<List<VisionPoseObservation>> measurements,
+      VisionCamera... cameras) {
+    this.cameras = List.of(cameras);
+    this.field = field;
+    this.heading = heading;
+    this.velocities = velocities;
+    this.measurements = measurements;
+    for (VisionCamera camera : cameras) {
+      filters.add(new VisionPoseFilter(config, camera.getConfig().stdDevs));
     }
   }
 
   @Override
+  @Trace
   public void periodic() {
-    for (Camera camera : cameras) {
-      camera.periodic();
+    Rotation2d robotHeading = heading.get();
+    ChassisVelocities robotVelocities = velocities.get();
+    Field currentField = field.get();
+
+    List<VisionPoseObservation> accepted = new ArrayList<>();
+    for (int i = 0; i < cameras.size(); i++) {
+      VisionCamera camera = cameras.get(i);
+      String prefix = "Vision/Cameras/" + camera.getName();
+      // Heading goes out before reading, for the camera's next heading-constrained solve
+      camera
+          .getCamera()
+          .setRobotOrientation(
+              Radians.of(robotHeading.getRadians()), RadiansPerSecond.of(robotVelocities.omega));
+      camera.getCamera().periodic(prefix);
+
+      List<VisionPoseObservation> fromCamera =
+          filters
+              .get(i)
+              .filter(camera.getCamera().getObservations(), robotVelocities, currentField);
+      Logger.recordOutput(
+          prefix + "/AcceptedPoses",
+          fromCamera.stream().map(VisionPoseObservation::pose).toArray(Pose2d[]::new));
+      accepted.addAll(fromCamera);
     }
-    CameraIOLimelight.flushNT();
+
+    Logger.recordOutput(
+        "Vision/AcceptedPoses",
+        accepted.stream().map(VisionPoseObservation::pose).toArray(Pose2d[]::new));
+    measurements.accept(List.copyOf(accepted));
+  }
+
+  /**
+   * Gets the cameras.
+   *
+   * @return the cameras
+   */
+  public List<VisionCamera> getCameras() {
+    return cameras;
   }
 }
