@@ -20,7 +20,9 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConsta
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveModuleConfig;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleConstantsConversions;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCameraConfig;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCoprocessorConfig;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionStdDevs;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.limelight.VisionCoprocessorConfigLimelight;
 import edu.wpi.team190.gompeilib.tuning.GompeiTunables;
 import java.util.List;
 import org.wpilib.hardware.bus.CANPort;
@@ -198,49 +200,51 @@ public class V1_DoomSpiralConstants {
   private static final List<CameraPipeline> LIMELIGHT_PIPELINES =
       List.of(new CameraPipeline.Stored("AprilTags", 0, PipelineType.FIDUCIAL));
 
-  public static final VisionCameraConfig LIMELIGHT_SHOOTER_CONFIG =
-      VisionCameraConfig.builder()
-          .withCamera(
-              MonocularCameraConfig.builder()
-                  .withName("limelight-shooter")
-                  .withMount(
-                      new CameraMount.Fixed(
-                          Pose3d.ZERO.transformBy(
-                              new Transform3d(
-                                  -0.055,
-                                  0.054,
-                                  0.538,
-                                  new Rotation3d(
-                                      Units.degreesToRadians(0),
-                                      Units.degreesToRadians(90 - 62.000),
-                                      Units.degreesToRadians(-90.000))))))
-                  .withPipelines(LIMELIGHT_PIPELINES)
-                  .withRewindEnabled(true)
-                  .build())
-          .withStdDevs(new VisionStdDevs(0.05, 10.0, 0.05))
-          .build();
+  public static final VisionCoprocessorConfig LIMELIGHT_SHOOTER =
+      VisionCoprocessorConfigLimelight.of(
+          VisionCameraConfig.builder()
+              .withCamera(
+                  MonocularCameraConfig.builder()
+                      .withName("limelight-shooter")
+                      .withMount(
+                          new CameraMount.Fixed(
+                              Pose3d.ZERO.transformBy(
+                                  new Transform3d(
+                                      -0.055,
+                                      0.054,
+                                      0.538,
+                                      new Rotation3d(
+                                          Units.degreesToRadians(0),
+                                          Units.degreesToRadians(90 - 62.000),
+                                          Units.degreesToRadians(-90.000))))))
+                      .withPipelines(LIMELIGHT_PIPELINES)
+                      .withRewindEnabled(true)
+                      .build())
+              .withStdDevs(new VisionStdDevs(0.05, 10.0, 0.05))
+              .build());
 
-  public static final VisionCameraConfig LIMELIGHT_CLIMBER_CONFIG =
-      VisionCameraConfig.builder()
-          .withCamera(
-              MonocularCameraConfig.builder()
-                  .withName("limelight-climber")
-                  .withMount(
-                      new CameraMount.Fixed(
-                          Pose3d.ZERO.transformBy(
-                              new Transform3d(
-                                  -0.060142,
-                                  0.398769,
-                                  0.305,
-                                  new Rotation3d(
-                                      Units.degreesToRadians(0),
-                                      Units.degreesToRadians(0),
-                                      Units.degreesToRadians(90.409532))))))
-                  .withPipelines(LIMELIGHT_PIPELINES)
-                  .withRewindEnabled(true)
-                  .build())
-          .withStdDevs(new VisionStdDevs(0.05, 10.0, 0.05))
-          .build();
+  public static final VisionCoprocessorConfig LIMELIGHT_CLIMBER =
+      VisionCoprocessorConfigLimelight.of(
+          VisionCameraConfig.builder()
+              .withCamera(
+                  MonocularCameraConfig.builder()
+                      .withName("limelight-climber")
+                      .withMount(
+                          new CameraMount.Fixed(
+                              Pose3d.ZERO.transformBy(
+                                  new Transform3d(
+                                      -0.060142,
+                                      0.398769,
+                                      0.305,
+                                      new Rotation3d(
+                                          Units.degreesToRadians(0),
+                                          Units.degreesToRadians(0),
+                                          Units.degreesToRadians(90.409532))))))
+                      .withPipelines(LIMELIGHT_PIPELINES)
+                      .withRewindEnabled(true)
+                      .build())
+              .withStdDevs(new VisionStdDevs(0.05, 10.0, 0.05))
+              .build());
 
   public static final double AUTO_CORRECTION_THRESHOLD_METERS = 0.2;
 }

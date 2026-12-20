@@ -9,6 +9,7 @@ import com.limelightvision.LimelightResults;
 import edu.wpi.team190.gompeilib.io.camera.coprocessor.config.CoprocessorConfig;
 import edu.wpi.team190.gompeilib.io.camera.coprocessor.inputs.CoprocessorTelemetry;
 import edu.wpi.team190.gompeilib.io.camera.coprocessor.interfaces.CoprocessorIO;
+import edu.wpi.team190.gompeilib.io.camera.coprocessor.interfaces.CoprocessorIOFactory;
 import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.MonocularCameraIOLimelight;
 
 /**
@@ -16,6 +17,9 @@ import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.MonocularCameraIO
  * halves under the same name, this one and a {@link MonocularCameraIOLimelight}.
  */
 public class CoprocessorIOLimelight implements CoprocessorIO {
+  /** Builds the coprocessor half of a Limelight. */
+  public static final CoprocessorIOFactory FACTORY = CoprocessorIOLimelight::new;
+
   private final Limelight limelight;
 
   /**

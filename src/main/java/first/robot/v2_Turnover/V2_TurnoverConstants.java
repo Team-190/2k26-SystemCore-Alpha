@@ -21,7 +21,9 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConsta
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveModuleConfig;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleConstantsConversions;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCameraConfig;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCoprocessorConfig;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionStdDevs;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.limelight.VisionCoprocessorConfigLimelight;
 import edu.wpi.team190.gompeilib.tuning.GompeiTunables;
 import java.util.List;
 import org.wpilib.hardware.bus.CANPort;
@@ -223,68 +225,73 @@ public class V2_TurnoverConstants {
   private static final List<CameraPipeline> LIMELIGHT_PIPELINES =
       List.of(new CameraPipeline.Stored("AprilTags", 0, PipelineType.FIDUCIAL));
 
-  public static final VisionCameraConfig LIMELIGHT_LEFT_CONFIG = // CLIMBER
-      VisionCameraConfig.builder()
-          .withCamera(
-              MonocularCameraConfig.builder()
-                  .withName("limelight-left")
-                  .withMount(
-                      new CameraMount.Fixed(
-                          Pose3d.ZERO.transformBy(
-                              new Transform3d(
-                                  -0.275571 + Units.inchesToMeters(2.3125),
-                                  0.305,
-                                  0.443327,
-                                  Rotation3d.ZERO
-                                      .rotateBy(
-                                          new Rotation3d(0, Units.degreesToRadians(17.114), 0))
-                                      .rotateBy(
-                                          new Rotation3d(0, 0, Units.degreesToRadians(134)))))))
-                  .withPipelines(LIMELIGHT_PIPELINES)
-                  .withRewindEnabled(true)
-                  .build())
-          .withStdDevs(new VisionStdDevs(0.05, 0.05, 0.05))
-          .build();
+  public static final VisionCoprocessorConfig LIMELIGHT_LEFT = // CLIMBER
+      VisionCoprocessorConfigLimelight.of(
+          VisionCameraConfig.builder()
+              .withCamera(
+                  MonocularCameraConfig.builder()
+                      .withName("limelight-left")
+                      .withMount(
+                          new CameraMount.Fixed(
+                              Pose3d.ZERO.transformBy(
+                                  new Transform3d(
+                                      -0.275571 + Units.inchesToMeters(2.3125),
+                                      0.305,
+                                      0.443327,
+                                      Rotation3d.ZERO
+                                          .rotateBy(
+                                              new Rotation3d(0, Units.degreesToRadians(17.114), 0))
+                                          .rotateBy(
+                                              new Rotation3d(0, 0, Units.degreesToRadians(134)))))))
+                      .withPipelines(LIMELIGHT_PIPELINES)
+                      .withRewindEnabled(true)
+                      .build())
+              .withStdDevs(new VisionStdDevs(0.05, 0.05, 0.05))
+              .build());
 
-  public static final VisionCameraConfig LIMELIGHT_RIGHT_CONFIG = // SHOOTER
-      VisionCameraConfig.builder()
-          .withCamera(
-              MonocularCameraConfig.builder()
-                  .withName("limelight-right")
-                  .withMount(
-                      new CameraMount.Fixed(
-                          Pose3d.ZERO.transformBy(
-                              new Transform3d(
-                                  -.202,
-                                  -.326,
-                                  .456,
-                                  Rotation3d.ZERO
-                                      .rotateBy(new Rotation3d(0, Units.degreesToRadians(20.0), 0))
-                                      .rotateBy(
-                                          new Rotation3d(
-                                              0, 0, Units.degreesToRadians(207.9627321)))))))
-                  .withPipelines(LIMELIGHT_PIPELINES)
-                  .withRewindEnabled(true)
-                  .build())
-          .withStdDevs(new VisionStdDevs(0.05, 0.05, 0.05))
-          .build();
-  public static final VisionCameraConfig LIMELIGHT_INTAKE_CONFIG =
-      VisionCameraConfig.builder()
-          .withCamera(
-              MonocularCameraConfig.builder()
-                  .withName("limelight-intake")
-                  .withMount(
-                      new CameraMount.Fixed(
-                          Pose3d.ZERO.transformBy(
-                              new Transform3d(
-                                  Inches.of(-7.176137),
-                                  Inches.of(6.540012),
-                                  Inches.of(20.459907),
-                                  new Rotation3d(0.0, Units.degreesToRadians(90 - 57.826644), 0)))))
-                  .withPipelines(LIMELIGHT_PIPELINES)
-                  .withRewindEnabled(true)
-                  .build())
-          .withStdDevs(new VisionStdDevs(0.05, 0.05, 0.05))
-          .build();
+  public static final VisionCoprocessorConfig LIMELIGHT_RIGHT = // SHOOTER
+      VisionCoprocessorConfigLimelight.of(
+          VisionCameraConfig.builder()
+              .withCamera(
+                  MonocularCameraConfig.builder()
+                      .withName("limelight-right")
+                      .withMount(
+                          new CameraMount.Fixed(
+                              Pose3d.ZERO.transformBy(
+                                  new Transform3d(
+                                      -.202,
+                                      -.326,
+                                      .456,
+                                      Rotation3d.ZERO
+                                          .rotateBy(
+                                              new Rotation3d(0, Units.degreesToRadians(20.0), 0))
+                                          .rotateBy(
+                                              new Rotation3d(
+                                                  0, 0, Units.degreesToRadians(207.9627321)))))))
+                      .withPipelines(LIMELIGHT_PIPELINES)
+                      .withRewindEnabled(true)
+                      .build())
+              .withStdDevs(new VisionStdDevs(0.05, 0.05, 0.05))
+              .build());
+  public static final VisionCoprocessorConfig LIMELIGHT_INTAKE =
+      VisionCoprocessorConfigLimelight.of(
+          VisionCameraConfig.builder()
+              .withCamera(
+                  MonocularCameraConfig.builder()
+                      .withName("limelight-intake")
+                      .withMount(
+                          new CameraMount.Fixed(
+                              Pose3d.ZERO.transformBy(
+                                  new Transform3d(
+                                      Inches.of(-7.176137),
+                                      Inches.of(6.540012),
+                                      Inches.of(20.459907),
+                                      new Rotation3d(
+                                          0.0, Units.degreesToRadians(90 - 57.826644), 0)))))
+                      .withPipelines(LIMELIGHT_PIPELINES)
+                      .withRewindEnabled(true)
+                      .build())
+              .withStdDevs(new VisionStdDevs(0.05, 0.05, 0.05))
+              .build());
   public static final double AUTO_CORRECTION_THRESHOLD_METERS = 0.5;
 }

@@ -5,6 +5,7 @@ import static org.wpilib.units.Units.Radians;
 import static org.wpilib.units.Units.RadiansPerSecond;
 
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
+import edu.wpi.team190.gompeilib.io.camera.coprocessor.interfaces.CoprocessorIO;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraMount;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraPipeline;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.MonocularCameraConfig;
@@ -20,6 +21,7 @@ import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.FrameDecoder;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraIO;
 import edu.wpi.team190.gompeilib.io.camera.monocular.outputs.MonocularCameraRequest;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.data.VisionPoseObservation;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.limelight.VisionCoprocessorConfigLimelight;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -95,7 +97,14 @@ public class VisionTest extends GompeiLibTestBase {
     }
   }
 
-  private static VisionCameraConfig config(String name) {
+  /** A standalone Limelight-style coprocessor running one camera */
+  static VisionCoprocessor coprocessor(VisionCameraConfig camera, MonocularCameraIO io) {
+    return new VisionCoprocessor(
+        VisionCoprocessorConfigLimelight.of(camera),
+        new VisionCoprocessorHardware(CoprocessorIO.REPLAY_FACTORY, c -> io));
+  }
+
+  static VisionCameraConfig config(String name) {
     return VisionCameraConfig.builder()
         .withCamera(
             MonocularCameraConfig.builder()
@@ -119,8 +128,8 @@ public class VisionTest extends GompeiLibTestBase {
             () -> Rotation2d.fromDegrees(90),
             () -> new ChassisVelocities(0, 0, 0.01),
             received::add,
-            new VisionCamera(config("left"), c -> left),
-            new VisionCamera(config("right"), c -> right));
+            coprocessor(config("left"), left),
+            coprocessor(config("right"), right));
 
     vision.periodic();
 
@@ -135,6 +144,9 @@ public class VisionTest extends GompeiLibTestBase {
     assertEquals(Double.POSITIVE_INFINITY, received.get(0).get(1).stddevs().get(0, 0));
     assertEquals(
         List.of("left", "right"), vision.getCameras().stream().map(VisionCamera::getName).toList());
+    assertEquals(
+        List.of("left", "right"),
+        vision.getCoprocessors().stream().map(VisionCoprocessor::getName).toList());
   }
 
   @Test
@@ -150,8 +162,8 @@ public class VisionTest extends GompeiLibTestBase {
             () -> Rotation2d.ZERO,
             () -> new ChassisVelocities(0, 0, 0),
             received::addAll,
-            new VisionCamera(config("left"), c -> left),
-            new VisionCamera(config("right"), c -> right));
+            coprocessor(config("left"), left),
+            coprocessor(config("right"), right));
     vision.periodic();
     vision.periodic();
     assertEquals(8, received.size());

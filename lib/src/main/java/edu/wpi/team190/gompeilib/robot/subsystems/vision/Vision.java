@@ -7,7 +7,9 @@ import edu.wpi.team190.gompeilib.logging.Trace;
 import edu.wpi.team190.gompeilib.robot.subsystems.VirtualSubsystem;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.data.VisionPoseObservation;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
@@ -17,12 +19,14 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
- * Localizes the robot from its cameras. Each cycle every camera is sent the robot's heading, read,
- * and its poses filtered and weighed (see {@link VisionPoseFilter}); the accepted measurements of
- * all cameras go to one consumer, such as a pose estimator. Each camera logs under {@code
- * Vision/Cameras/<name>}.
+ * Localizes the robot from its coprocessors' cameras. Each cycle every coprocessor is read once,
+ * then every camera it runs is sent the robot's heading, read, and its poses filtered and weighed
+ * (see {@link VisionPoseFilter}); the accepted measurements of all cameras go to one consumer, such
+ * as a pose estimator. Each coprocessor logs under {@code Vision/Coprocessors/<name>} and each
+ * camera under {@code Vision/Cameras/<name>}.
  */
 public class Vision extends VirtualSubsystem {
+  private final List<VisionCoprocessor> coprocessors;
   private final List<VisionCamera> cameras;
   private final List<VisionPoseFilter> filters = new ArrayList<>();
   private final Supplier<Field> field;
@@ -38,7 +42,8 @@ public class Vision extends VirtualSubsystem {
    * @param heading the robot's field-relative heading
    * @param velocities the robot's robot-relative velocities
    * @param measurements receives each cycle's accepted measurements
-   * @param cameras the cameras
+   * @param coprocessors the coprocessors, and through them the cameras
+   * @throws IllegalArgumentException if two coprocessors or two cameras share a name
    */
   public Vision(
       VisionConfig config,
@@ -46,13 +51,30 @@ public class Vision extends VirtualSubsystem {
       Supplier<Rotation2d> heading,
       Supplier<ChassisVelocities> velocities,
       Consumer<List<VisionPoseObservation>> measurements,
-      VisionCamera... cameras) {
-    this.cameras = List.of(cameras);
+      VisionCoprocessor... coprocessors) {
+    this.coprocessors = List.of(coprocessors);
+    this.cameras =
+        this.coprocessors.stream()
+            .flatMap(coprocessor -> coprocessor.getCameras().stream())
+            .toList();
+    // Names are log topics, so two of either would log over each other
+    Set<String> coprocessorNames = new HashSet<>();
+    for (VisionCoprocessor coprocessor : this.coprocessors) {
+      if (!coprocessorNames.add(coprocessor.getName())) {
+        throw new IllegalArgumentException("Two coprocessors are named " + coprocessor.getName());
+      }
+    }
+    Set<String> names = new HashSet<>();
+    for (VisionCamera camera : this.cameras) {
+      if (!names.add(camera.getName())) {
+        throw new IllegalArgumentException("Two cameras are named " + camera.getName());
+      }
+    }
     this.field = field;
     this.heading = heading;
     this.velocities = velocities;
     this.measurements = measurements;
-    for (VisionCamera camera : cameras) {
+    for (VisionCamera camera : this.cameras) {
       filters.add(new VisionPoseFilter(config, camera.getConfig().stdDevs));
     }
   }
@@ -63,6 +85,10 @@ public class Vision extends VirtualSubsystem {
     Rotation2d robotHeading = heading.get();
     ChassisVelocities robotVelocities = velocities.get();
     Field currentField = field.get();
+
+    for (VisionCoprocessor coprocessor : coprocessors) {
+      coprocessor.periodic();
+    }
 
     List<VisionPoseObservation> accepted = new ArrayList<>();
     for (int i = 0; i < cameras.size(); i++) {
@@ -92,7 +118,16 @@ public class Vision extends VirtualSubsystem {
   }
 
   /**
-   * Gets the cameras.
+   * Gets the coprocessors.
+   *
+   * @return the coprocessors
+   */
+  public List<VisionCoprocessor> getCoprocessors() {
+    return coprocessors;
+  }
+
+  /**
+   * Gets every coprocessor's cameras, in order.
    *
    * @return the cameras
    */

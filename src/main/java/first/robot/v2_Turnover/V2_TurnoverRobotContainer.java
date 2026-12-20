@@ -7,8 +7,7 @@ import com.pathplanner.lib.commands.FollowPathCommand;
 import com.pathplanner.lib.commands.PathfindingCommand;
 import com.pathplanner.lib.util.PathPlannerLogging;
 import edu.wpi.team190.gompeilib.command.ContinuousConditionalCommand;
-import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightModel;
-import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.MonocularCameraIOLimelight;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightFieldMap;
 import edu.wpi.team190.gompeilib.io.gamepad.XKeysInput;
 import edu.wpi.team190.gompeilib.io.gamepad.XboxElite2Input;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
@@ -36,8 +35,9 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.Joystick
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.SwerveDriveCommands;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleHardwareTalonFX;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.Vision;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCamera;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConfig;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCoprocessor;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.limelight.VisionCoprocessorHardwareLimelight4;
 import first.robot.Constants;
 import first.robot.FieldConstants;
 import first.robot.RobotConfig;
@@ -74,6 +74,7 @@ import org.wpilib.command2.Subsystem;
 import org.wpilib.command2.button.RobotModeTriggers;
 import org.wpilib.command2.button.Trigger;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Transform2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
@@ -161,15 +162,15 @@ public class V2_TurnoverRobotContainer implements RobotContainer {
                   V2_TurnoverRobotState::getHeading,
                   drive::getMeasuredChassisVelocities,
                   V2_TurnoverRobotState::addLocalizerVisionMeasurement,
-                  new VisionCamera(
-                      V2_TurnoverConstants.LIMELIGHT_INTAKE_CONFIG,
-                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)),
-                  new VisionCamera(
-                      V2_TurnoverConstants.LIMELIGHT_LEFT_CONFIG,
-                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)),
-                  new VisionCamera(
-                      V2_TurnoverConstants.LIMELIGHT_RIGHT_CONFIG,
-                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)));
+                  new VisionCoprocessor(
+                      V2_TurnoverConstants.LIMELIGHT_INTAKE,
+                      VisionCoprocessorHardwareLimelight4.create()),
+                  new VisionCoprocessor(
+                      V2_TurnoverConstants.LIMELIGHT_LEFT,
+                      VisionCoprocessorHardwareLimelight4.create()),
+                  new VisionCoprocessor(
+                      V2_TurnoverConstants.LIMELIGHT_RIGHT,
+                      VisionCoprocessorHardwareLimelight4.create()));
           leds = new V2_TurnoverCANdle(new LEDIOCANdle(V2_TurnoverCANdleConstants.LED_CONFIG));
           break;
 
@@ -228,6 +229,28 @@ public class V2_TurnoverRobotContainer implements RobotContainer {
                   drive::getMeasuredChassisVelocities,
                   () -> staticShooter);
           leds = new V2_TurnoverCANdle(new LEDIOSim(V2_TurnoverCANdleConstants.LED_COUNT));
+          vision =
+              new Vision(
+                  VisionConfig.DEFAULT,
+                  () -> FieldConstants.tagLayoutType.getLayout(),
+                  V2_TurnoverRobotState::getHeading,
+                  drive::getMeasuredChassisVelocities,
+                  V2_TurnoverRobotState::addLocalizerVisionMeasurement,
+                  new VisionCoprocessor(
+                      V2_TurnoverConstants.LIMELIGHT_INTAKE,
+                      VisionCoprocessorHardwareLimelight4.sim(
+                          LimelightFieldMap.fromField(FieldConstants.tagLayoutType.getLayout()),
+                          () -> new Pose3d(V2_TurnoverRobotState.getGlobalPose()))),
+                  new VisionCoprocessor(
+                      V2_TurnoverConstants.LIMELIGHT_LEFT,
+                      VisionCoprocessorHardwareLimelight4.sim(
+                          LimelightFieldMap.fromField(FieldConstants.tagLayoutType.getLayout()),
+                          () -> new Pose3d(V2_TurnoverRobotState.getGlobalPose()))),
+                  new VisionCoprocessor(
+                      V2_TurnoverConstants.LIMELIGHT_RIGHT,
+                      VisionCoprocessorHardwareLimelight4.sim(
+                          LimelightFieldMap.fromField(FieldConstants.tagLayoutType.getLayout()),
+                          () -> new Pose3d(V2_TurnoverRobotState.getGlobalPose()))));
           break;
 
         default:
@@ -285,15 +308,15 @@ public class V2_TurnoverRobotContainer implements RobotContainer {
               V2_TurnoverRobotState::getHeading,
               drive::getMeasuredChassisVelocities,
               V2_TurnoverRobotState::addLocalizerVisionMeasurement,
-              new VisionCamera(
-                  V2_TurnoverConstants.LIMELIGHT_INTAKE_CONFIG,
-                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)),
-              new VisionCamera(
-                  V2_TurnoverConstants.LIMELIGHT_LEFT_CONFIG,
-                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)),
-              new VisionCamera(
-                  V2_TurnoverConstants.LIMELIGHT_RIGHT_CONFIG,
-                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)));
+              new VisionCoprocessor(
+                  V2_TurnoverConstants.LIMELIGHT_INTAKE,
+                  VisionCoprocessorHardwareLimelight4.replay()),
+              new VisionCoprocessor(
+                  V2_TurnoverConstants.LIMELIGHT_LEFT,
+                  VisionCoprocessorHardwareLimelight4.replay()),
+              new VisionCoprocessor(
+                  V2_TurnoverConstants.LIMELIGHT_RIGHT,
+                  VisionCoprocessorHardwareLimelight4.replay()));
     }
     if (leds == null) {
       leds =

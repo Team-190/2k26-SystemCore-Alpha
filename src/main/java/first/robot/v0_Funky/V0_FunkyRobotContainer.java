@@ -2,8 +2,7 @@ package first.robot.v0_Funky;
 
 import static org.wpilib.units.Units.Volts;
 
-import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightModel;
-import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.MonocularCameraIOLimelight;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightFieldMap;
 import edu.wpi.team190.gompeilib.io.gamepad.XKeysInput;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
 import edu.wpi.team190.gompeilib.io.gyro.phoenix.GyroIOPigeon2;
@@ -22,8 +21,9 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.DriveSti
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.SwerveDriveCommands;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleHardwareTalonFX;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.Vision;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCamera;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConfig;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCoprocessor;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.limelight.VisionCoprocessorHardwareLimelight4;
 import first.robot.Constants;
 import first.robot.FieldConstants;
 import first.robot.RobotConfig;
@@ -39,6 +39,7 @@ import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.Subsystem;
 import org.wpilib.command2.button.CommandNiDsXboxController;
+import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 
 public class V0_FunkyRobotContainer implements RobotContainer {
@@ -89,9 +90,8 @@ public class V0_FunkyRobotContainer implements RobotContainer {
                   V0_FunkyRobotState::getHeading,
                   drive::getMeasuredChassisVelocities,
                   V0_FunkyRobotState::addFieldLocalizerVisionMeasurement,
-                  new VisionCamera(
-                      V0_FunkyConstants.LIMELIGHT_CONFIG,
-                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)));
+                  new VisionCoprocessor(
+                      V0_FunkyConstants.LIMELIGHT, VisionCoprocessorHardwareLimelight4.create()));
           break;
 
         case V0_Funky_SIM:
@@ -119,6 +119,18 @@ public class V0_FunkyRobotContainer implements RobotContainer {
           feeder =
               new Feeder(
                   MotorIOSim.factory(GenericRoller.simMechanism(FeederConstants.FEEDER_CONSTANTS)));
+          vision =
+              new Vision(
+                  VisionConfig.DEFAULT,
+                  () -> FieldConstants.tagLayoutType.getLayout(),
+                  V0_FunkyRobotState::getHeading,
+                  drive::getMeasuredChassisVelocities,
+                  V0_FunkyRobotState::addFieldLocalizerVisionMeasurement,
+                  new VisionCoprocessor(
+                      V0_FunkyConstants.LIMELIGHT,
+                      VisionCoprocessorHardwareLimelight4.sim(
+                          LimelightFieldMap.fromField(FieldConstants.tagLayoutType.getLayout()),
+                          () -> new Pose3d(V0_FunkyRobotState.getGlobalPose()))));
           break;
 
         default:
@@ -157,9 +169,8 @@ public class V0_FunkyRobotContainer implements RobotContainer {
               V0_FunkyRobotState::getHeading,
               drive::getMeasuredChassisVelocities,
               V0_FunkyRobotState::addFieldLocalizerVisionMeasurement,
-              new VisionCamera(
-                  V0_FunkyConstants.LIMELIGHT_CONFIG,
-                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)));
+              new VisionCoprocessor(
+                  V0_FunkyConstants.LIMELIGHT, VisionCoprocessorHardwareLimelight4.replay()));
     }
 
     configureButtonBindings();

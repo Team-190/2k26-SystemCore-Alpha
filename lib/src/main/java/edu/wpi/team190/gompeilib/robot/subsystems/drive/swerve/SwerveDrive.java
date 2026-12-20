@@ -73,6 +73,18 @@ public class SwerveDrive extends SubsystemBase {
 
   private RobotConfig config;
 
+  /**
+   * Creates a drive.
+   *
+   * @param driveConstants the drive's constants
+   * @param gyroIO the gyro
+   * @param flModule the front left module's hardware
+   * @param frModule the front right module's hardware
+   * @param blModule the back left module's hardware
+   * @param brModule the back right module's hardware
+   * @param robotPoseSupplier the robot's estimated pose, for path following
+   * @param resetPoseConsumer resets the robot's estimated pose, for path following
+   */
   public SwerveDrive(
       SwerveDriveConstants driveConstants,
       GyroIO gyroIO,

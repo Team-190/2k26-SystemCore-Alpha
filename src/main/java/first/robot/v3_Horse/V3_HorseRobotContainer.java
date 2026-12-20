@@ -3,8 +3,7 @@ package first.robot.v3_Horse;
 import static org.wpilib.units.Units.RadiansPerSecond;
 
 import com.pathplanner.lib.auto.NamedCommands;
-import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightModel;
-import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.MonocularCameraIOLimelight;
+import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightFieldMap;
 import edu.wpi.team190.gompeilib.io.gamepad.XKeysInput;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
 import edu.wpi.team190.gompeilib.io.gyro.phoenix.GyroIOPigeon2;
@@ -25,8 +24,9 @@ import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.DriveSti
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.SwerveDriveCommands;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix.SwerveModuleHardwareTalonFX;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.Vision;
-import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCamera;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionConfig;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.VisionCoprocessor;
+import edu.wpi.team190.gompeilib.robot.subsystems.vision.limelight.VisionCoprocessorHardwareLimelight4;
 import first.robot.Constants;
 import first.robot.FieldConstants;
 import first.robot.RobotConfig;
@@ -54,6 +54,7 @@ import org.wpilib.command2.Commands;
 import org.wpilib.command2.Subsystem;
 import org.wpilib.command2.button.CommandNiDsXboxController;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.StringSubscriber;
@@ -140,12 +141,12 @@ public class V3_HorseRobotContainer implements RobotContainer {
                   V3_HorseRobotState::getHeading,
                   drive::getMeasuredChassisVelocities,
                   V3_HorseRobotState::addLocalizerVisionMeasurement,
-                  new VisionCamera(
-                      V3_HorseConstants.LIMELIGHT_SHOOTER_CONFIG,
-                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)),
-                  new VisionCamera(
-                      V3_HorseConstants.LIMELIGHT_LEFT_CONFIG,
-                      MonocularCameraIOLimelight.factory(LimelightModel.LIMELIGHT_4)));
+                  new VisionCoprocessor(
+                      V3_HorseConstants.LIMELIGHT_SHOOTER,
+                      VisionCoprocessorHardwareLimelight4.create()),
+                  new VisionCoprocessor(
+                      V3_HorseConstants.LIMELIGHT_LEFT,
+                      VisionCoprocessorHardwareLimelight4.create()));
 
           break;
         case V3_Horse_SIM:
@@ -194,12 +195,16 @@ public class V3_HorseRobotContainer implements RobotContainer {
                   V3_HorseRobotState::getHeading,
                   drive::getMeasuredChassisVelocities,
                   V3_HorseRobotState::addLocalizerVisionMeasurement,
-                  new VisionCamera(
-                      V3_HorseConstants.LIMELIGHT_SHOOTER_CONFIG,
-                      MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)),
-                  new VisionCamera(
-                      V3_HorseConstants.LIMELIGHT_LEFT_CONFIG,
-                      MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)));
+                  new VisionCoprocessor(
+                      V3_HorseConstants.LIMELIGHT_SHOOTER,
+                      VisionCoprocessorHardwareLimelight4.sim(
+                          LimelightFieldMap.fromField(FieldConstants.tagLayoutType.getLayout()),
+                          () -> new Pose3d(V3_HorseRobotState.getGlobalPose()))),
+                  new VisionCoprocessor(
+                      V3_HorseConstants.LIMELIGHT_LEFT,
+                      VisionCoprocessorHardwareLimelight4.sim(
+                          LimelightFieldMap.fromField(FieldConstants.tagLayoutType.getLayout()),
+                          () -> new Pose3d(V3_HorseRobotState.getGlobalPose()))));
           break;
         default:
       }
@@ -245,12 +250,11 @@ public class V3_HorseRobotContainer implements RobotContainer {
               V3_HorseRobotState::getHeading,
               drive::getMeasuredChassisVelocities,
               V3_HorseRobotState::addLocalizerVisionMeasurement,
-              new VisionCamera(
-                  V3_HorseConstants.LIMELIGHT_SHOOTER_CONFIG,
-                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)),
-              new VisionCamera(
-                  V3_HorseConstants.LIMELIGHT_LEFT_CONFIG,
-                  MonocularCameraIOLimelight.replayFactory(LimelightModel.LIMELIGHT_4)));
+              new VisionCoprocessor(
+                  V3_HorseConstants.LIMELIGHT_SHOOTER,
+                  VisionCoprocessorHardwareLimelight4.replay()),
+              new VisionCoprocessor(
+                  V3_HorseConstants.LIMELIGHT_LEFT, VisionCoprocessorHardwareLimelight4.replay()));
     }
 
     autoChooser = new LoggedNetworkChooser<>("Autonomous Modes");
