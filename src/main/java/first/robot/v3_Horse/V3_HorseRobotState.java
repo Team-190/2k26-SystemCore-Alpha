@@ -207,13 +207,11 @@ public class V3_HorseRobotState {
   }
 
   @Trace
-  public static void periodic(double robotYawVelocity, List<OdometrySample> odometrySamples) {
+  public static void periodic(double robotYawVelocity, OdometrySample odometrySample) {
     V3_HorseRobotState.robotYawVelocity = robotYawVelocity;
 
-    for (OdometrySample sample : odometrySamples) {
-      localization.addOdometryObservation(
-          sample.timestamp(), sample.heading(), sample.modulePositions());
-    }
+    localization.addOdometryObservation(
+        odometrySample.timestamp(), odometrySample.heading(), odometrySample.modulePositions());
 
     Pose2d robotHubZonePose = getHubZonePose();
 

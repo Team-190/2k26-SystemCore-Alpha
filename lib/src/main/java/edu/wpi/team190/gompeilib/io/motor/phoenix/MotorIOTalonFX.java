@@ -29,11 +29,9 @@ import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.motor.outputs.MotorRequest;
 import edu.wpi.team190.gompeilib.io.phoenix.CANBuses;
 import edu.wpi.team190.gompeilib.io.phoenix.FaultSignals;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixUtil;
 import edu.wpi.team190.gompeilib.io.phoenix.SignalTracker;
 import edu.wpi.team190.gompeilib.logging.Trace;
-import java.util.Queue;
 import org.wpilib.units.AngularVelocityUnit;
 import org.wpilib.units.CurrentUnit;
 import org.wpilib.units.TorqueUnit;
@@ -128,32 +126,17 @@ public class MotorIOTalonFX implements MotorIO {
   private final StatusSignal<ReverseLimitValue> reverseLimit;
   private final FaultSignals<TalonFXFault> faults;
 
-  private final Queue<Double> odometryTimestamps;
-  private final Queue<Double> odometryPositionRotations;
-
   private boolean connected = false;
 
   /** Whether each {@link MotorSignalGroup} got new data in the last read, by ordinal. */
   private final boolean[] updated = new boolean[MotorSignalGroup.values().length];
 
   /**
-   * Creates and configures a TalonFX without odometry sampling.
+   * Creates and configures a TalonFX.
    *
    * @param config the motor's config
    */
   public MotorIOTalonFX(MotorConfig config) {
-    this(config, null);
-  }
-
-  /**
-   * Creates and configures a TalonFX whose position is also sampled by an odometry thread. Publish
-   * {@code position} at the odometry rate through {@link MotorConfig#signalRates} so every sample
-   * is fresh.
-   *
-   * @param config the motor's config
-   * @param odometryThread the thread that samples position between cycles, or null for none
-   */
-  public MotorIOTalonFX(MotorConfig config, PhoenixOdometryThread odometryThread) {
     this.config = config;
     CANBus canBus = CANBuses.toCANBus(config.bus);
     talonFX = new TalonFX(config.canId, canBus);
@@ -259,39 +242,6 @@ public class MotorIOTalonFX implements MotorIO {
         signals.trackFaults(
             talonFX, TalonFXFault.class, MotorSignal.FAULTS, MotorSignal.STICKY_FAULTS);
     signals.apply(talonFX, canBus);
-
-    if (odometryThread != null) {
-      odometryTimestamps = odometryThread.makeTimestampQueue();
-      odometryPositionRotations = odometryThread.registerSignal(position);
-    } else {
-      odometryTimestamps = null;
-      odometryPositionRotations = null;
-    }
-  }
-
-  /**
-   * Returns a factory for TalonFXs whose positions are sampled by an odometry thread.
-   *
-   * @param odometryThread the thread
-   * @return the factory
-   */
-  public static MotorIOFactory factory(PhoenixOdometryThread odometryThread) {
-    return new MotorIOFactory() {
-      @Override
-      public MotorIO create(MotorConfig config) {
-        return new MotorIOTalonFX(config, odometryThread);
-      }
-
-      @Override
-      public String family() {
-        return FAMILY;
-      }
-
-      @Override
-      public boolean supportsHardwareFollowing() {
-        return true;
-      }
-    };
   }
 
   /** Whether a signal has new data since the last read; marks its group as having new data. */
@@ -509,16 +459,6 @@ public class MotorIOTalonFX implements MotorIO {
       t.faults.faults = faults.faults();
       t.faults.stickyFaults = faults.stickyFaults();
       updated[MotorSignalGroup.FAULTS.ordinal()] = true;
-    }
-
-    if (odometryTimestamps != null) {
-      int samples = Math.min(odometryTimestamps.size(), odometryPositionRotations.size());
-      t.status.odometryTimestamps = new double[samples];
-      t.status.odometryPositions = new Angle[samples];
-      for (int i = 0; i < samples; i++) {
-        t.status.odometryTimestamps[i] = odometryTimestamps.poll();
-        t.status.odometryPositions[i] = Rotations.of(odometryPositionRotations.poll());
-      }
     }
   }
 

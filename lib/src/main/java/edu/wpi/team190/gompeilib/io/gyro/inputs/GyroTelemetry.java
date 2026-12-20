@@ -3,7 +3,6 @@ package edu.wpi.team190.gompeilib.io.gyro.inputs;
 import static org.wpilib.units.Units.*;
 
 import org.littletonrobotics.junction.AutoLog;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.units.measure.*;
 
 /**
@@ -131,14 +130,4 @@ public class GyroTelemetry {
 
   /** Sticky faults, packed per the vendor's fault enum. */
   public long stickyFaults = 0L;
-
-  /** Timestamps of the yaw samples captured between main-loop cycles, for odometry. */
-  public double[] odometryTimestamps = new double[] {};
-
-  /**
-   * Yaw samples captured between main-loop cycles, for odometry. A {@link Rotation2d} rather than
-   * an {@link Angle}, since AdvantageKit logs a {@code Rotation2d[]} natively but can't log an
-   * array of measures with their unit.
-   */
-  public Rotation2d[] odometryYawPositions = new Rotation2d[] {};
 }

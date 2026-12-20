@@ -21,17 +21,11 @@ import org.wpilib.units.measure.*;
  * doesn't report stay at their defaults.
  */
 public class MotorTelemetry {
-  /** Always logged: connection and odometry samples, which no signal group gates. */
+  /** Always logged: connection, which no signal group gates. */
   @AutoLog
   public static class MotorStatus {
     /** Whether the device is connected and communicating. */
     public boolean connected = false;
-
-    /** Timestamps of the position samples captured between main-loop cycles, for odometry. */
-    public double[] odometryTimestamps = new double[] {};
-
-    /** Position samples captured between main-loop cycles, for odometry. */
-    public Angle[] odometryPositions = new Angle[] {};
   }
 
   /** {@link MotorSignalGroup#FEEDBACK}: mechanism and rotor motion. */
@@ -275,7 +269,7 @@ public class MotorTelemetry {
     public AngularVelocity differentialClosedLoopVelocityError = RadiansPerSecond.of(0.0);
   }
 
-  /** Always logged: connection and odometry samples, which no signal group gates. */
+  /** Always logged: connection, which no signal group gates. */
   public final MotorStatusAutoLogged status = new MotorStatusAutoLogged();
 
   /** {@link MotorSignalGroup#FEEDBACK}: mechanism and rotor motion. */

@@ -7,7 +7,7 @@ import org.wpilib.math.kinematics.SwerveModulePosition;
  * The drive's heading and module positions, sampled at one moment.
  *
  * @param timestamp when the sample was taken, in seconds, on the same clock as {@link
- *     org.wpilib.system.Timer#getMonotonicTimestamp()}
+ *     org.wpilib.system.Timer#getTimestamp()}
  * @param heading the raw gyro heading, or the heading from the wheels if the gyro is disconnected
  * @param modulePositions the module positions: front left, front right, back left, back right
  */

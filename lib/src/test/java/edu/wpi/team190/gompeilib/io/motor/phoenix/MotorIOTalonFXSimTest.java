@@ -108,7 +108,7 @@ public class MotorIOTalonFXSimTest extends GompeiLibTestBase {
 
   /** A motor the test steps itself, kept off the shared sim thread. */
   private MotorIOTalonFXSim motor(MotorConfig config) {
-    return new MotorIOTalonFXSim(config, mechanism, null, false);
+    return new MotorIOTalonFXSim(config, mechanism, false);
   }
 
   @AfterEach

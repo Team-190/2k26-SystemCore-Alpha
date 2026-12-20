@@ -30,7 +30,6 @@ import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.io.motor.outputs.VelocityRequest;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -57,8 +56,8 @@ import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.linalg.Vector;
 import org.wpilib.math.numbers.N2;
 import org.wpilib.math.system.DCMotor;
+import org.wpilib.system.Timer;
 import org.wpilib.tunable.Tunable;
-import org.wpilib.units.measure.Angle;
 
 @SuppressWarnings("unchecked") // Mockito mocks of generic types
 public class SwerveDriveTest extends GompeiLibTestBase {
@@ -76,23 +75,11 @@ public class SwerveDriveTest extends GompeiLibTestBase {
 
   private GyroIO lowFreqGyroIO;
 
-  // When each module samples odometry; the drive motor moves 1 rad between samples
-  private double[] sampleTimes = {1.0};
-
   private Supplier<Pose2d> robotPoseSupplier;
   private Consumer<Pose2d> resetPoseConsumer;
 
   @BeforeEach
   public void setUp() {
-
-    try {
-      java.lang.reflect.Field instanceField =
-          PhoenixOdometryThread.class.getDeclaredField("instance");
-      instanceField.setAccessible(true);
-      instanceField.set(null, null);
-    } catch (Exception e) {
-    }
-
     flMotors.clear();
     flModuleIO = moduleHardware(flMotors);
     frModuleIO = moduleHardware(new ArrayList<>());
@@ -196,12 +183,6 @@ public class SwerveDriveTest extends GompeiLibTestBase {
                         t.status.connected = true;
                         t.feedback.position = isDrive ? Radians.of(10.0) : Degrees.of(30.0);
                         t.feedback.velocity = RadiansPerSecond.of(isDrive ? 5.0 : 0.0);
-                        t.status.odometryTimestamps = sampleTimes;
-                        t.status.odometryPositions = new Angle[sampleTimes.length];
-                        for (int i = 0; i < sampleTimes.length; i++) {
-                          t.status.odometryPositions[i] =
-                              isDrive ? Radians.of(10.0 + i) : t.feedback.position;
-                        }
                         return null;
                       })
                   .when(motor)
@@ -227,8 +208,6 @@ public class SwerveDriveTest extends GompeiLibTestBase {
               in.connected = true;
               in.yawPosition = Degrees.of(15.0);
               in.yawVelocity = RadiansPerSecond.of(0.5);
-              in.odometryTimestamps = new double[] {1.0};
-              in.odometryYawPositions = new Rotation2d[] {Rotation2d.fromDegrees(15.0)};
               return null;
             })
         .when(io)
@@ -414,19 +393,14 @@ public class SwerveDriveTest extends GompeiLibTestBase {
   }
 
   @Test
-  public void testSwerveDriveStartsTheOdometryThread() {
+  public void testSwerveDriveStopsTheModulesWhenDisabled() {
     try (MockedStatic<AutoBuilder> _ = mockStatic(AutoBuilder.class);
         MockedStatic<RobotConfig> mockRobotConfig = mockStatic(RobotConfig.class);
         MockedStatic<Logger> _ = mockStatic(Logger.class);
-        MockedStatic<RobotState> mockRobotState = mockStatic(RobotState.class);
-        MockedStatic<PhoenixOdometryThread> mockOdomThread =
-            mockStatic(PhoenixOdometryThread.class)) {
+        MockedStatic<RobotState> mockRobotState = mockStatic(RobotState.class)) {
 
       mockRobotConfig.when(RobotConfig::fromGUISettings).thenReturn(mock(RobotConfig.class));
       mockRobotState.when(RobotState::isDisabled).thenReturn(true); // Test isDisabled branch
-
-      PhoenixOdometryThread mockThread = mock(PhoenixOdometryThread.class);
-      mockOdomThread.when(() -> PhoenixOdometryThread.getInstance(any())).thenReturn(mockThread);
 
       SwerveDrive drive =
           new SwerveDrive(
@@ -439,30 +413,20 @@ public class SwerveDriveTest extends GompeiLibTestBase {
               robotPoseSupplier,
               resetPoseConsumer);
 
-      verify(mockThread).start();
       drive.periodic();
       assertEquals(15.0, drive.getRawGyroRotation().getDegrees(), 1e-9);
+      verify(flMotors.get(0), atLeastOnce()).setControl(any());
     }
   }
 
   @Test
-  public void testReportsEveryOdometrySampleOldestFirst() {
+  public void testReportsOneOdometrySamplePerCycle() {
     try (MockedStatic<AutoBuilder> _ = mockStatic(AutoBuilder.class);
         MockedStatic<RobotConfig> mockRobotConfig = mockStatic(RobotConfig.class);
         MockedStatic<Logger> _ = mockStatic(Logger.class);
         MockedStatic<RobotState> _ = mockStatic(RobotState.class)) {
 
       mockRobotConfig.when(RobotConfig::fromGUISettings).thenReturn(mock(RobotConfig.class));
-      doAnswer(
-              invocation -> {
-                GyroTelemetry in = invocation.getArgument(0);
-                in.connected = true;
-                in.odometryYawPositions =
-                    new Rotation2d[] {Rotation2d.fromDegrees(10.0), Rotation2d.fromDegrees(20.0)};
-                return null;
-              })
-          .when(lowFreqGyroIO)
-          .updateInputs(any());
 
       SwerveDrive drive =
           new SwerveDrive(
@@ -474,29 +438,28 @@ public class SwerveDriveTest extends GompeiLibTestBase {
               brModuleIO,
               robotPoseSupplier,
               resetPoseConsumer);
-      assertTrue(drive.getOdometrySamples().isEmpty());
-
-      sampleTimes = new double[] {1.000, 1.004};
-      drive.periodic();
-      List<OdometrySample> samples = drive.getOdometrySamples();
-      assertEquals(2, samples.size());
-      assertEquals(1.000, samples.get(0).timestamp());
-      assertEquals(1.004, samples.get(1).timestamp());
-      assertEquals(10.0, samples.get(0).heading().getDegrees(), 1e-9);
-      assertEquals(20.0, samples.get(1).heading().getDegrees(), 1e-9);
+      // Before the first cycle: zeroed positions and heading
+      OdometrySample initial = drive.getOdometrySample();
+      assertEquals(0.0, initial.heading().getDegrees(), 1e-9);
       for (int module = 0; module < 4; module++) {
-        assertEquals(0.50, samples.get(0).modulePositions()[module].distance, 1e-9);
-        assertEquals(0.55, samples.get(1).modulePositions()[module].distance, 1e-9);
+        assertEquals(0.0, initial.modulePositions()[module].distance, 1e-9);
       }
 
-      sampleTimes = new double[] {};
+      double before = Timer.getTimestamp();
       drive.periodic();
-      assertTrue(drive.getOdometrySamples().isEmpty());
+      double after = Timer.getTimestamp();
+      OdometrySample sample = drive.getOdometrySample();
+      assertTrue(sample.timestamp() >= before && sample.timestamp() <= after);
+      assertEquals(15.0, sample.heading().getDegrees(), 1e-9);
+      for (int module = 0; module < 4; module++) {
+        assertEquals(0.50, sample.modulePositions()[module].distance, 1e-9);
+        assertEquals(30.0, sample.modulePositions()[module].angle.getDegrees(), 1e-9);
+      }
     }
   }
 
   @Test
-  public void testSwerveDriveUsesTheLatestYawWhenOdometrySamplesRunOut() {
+  public void testSwerveDriveUsesTheGyroYaw() {
     try (MockedStatic<AutoBuilder> _ = mockStatic(AutoBuilder.class);
         MockedStatic<RobotConfig> mockRobotConfig = mockStatic(RobotConfig.class);
         MockedStatic<Logger> _ = mockStatic(Logger.class);
@@ -508,8 +471,6 @@ public class SwerveDriveTest extends GompeiLibTestBase {
                 GyroTelemetry in = invocation.getArgument(0);
                 in.connected = true;
                 in.yawPosition = Degrees.of(42.0);
-                in.odometryTimestamps = new double[] {};
-                in.odometryYawPositions = new Rotation2d[] {};
                 return null;
               })
           .when(lowFreqGyroIO)
@@ -544,8 +505,6 @@ public class SwerveDriveTest extends GompeiLibTestBase {
                 GyroTelemetry in = invocation.getArgument(0);
                 in.connected = true;
                 in.yawPosition = Degrees.of(400.0);
-                in.odometryTimestamps = new double[] {};
-                in.odometryYawPositions = new Rotation2d[] {};
                 return null;
               })
           .when(lowFreqGyroIO)
@@ -603,8 +562,6 @@ public class SwerveDriveTest extends GompeiLibTestBase {
               invocation -> {
                 GyroTelemetry in = invocation.getArgument(0);
                 in.connected = false;
-                in.odometryTimestamps = new double[] {1.0};
-                in.odometryYawPositions = new Rotation2d[] {Rotation2d.ZERO};
                 return null;
               })
           .when(lowFreqGyroIO)
@@ -727,43 +684,5 @@ public class SwerveDriveTest extends GompeiLibTestBase {
     assertEquals(3.0, angular.kP, 1e-9);
     assertEquals(0.0, angular.kI, 1e-9);
     assertEquals(0.2, angular.kD, 1e-9);
-  }
-
-  @Test
-  public void testReleasesTheLockWhenReadingTheSensorsFails() {
-    withDrive(
-        _ -> {
-          throw new IllegalStateException("sensor");
-        },
-        drive -> {
-          assertThrows(IllegalStateException.class, drive::periodic);
-          assertFalse(driveConstants.reentrantLock.isLocked());
-        });
-  }
-
-  private void withDrive(Consumer<GyroTelemetry> gyro, Consumer<SwerveDrive> body) {
-    try (MockedStatic<AutoBuilder> _ = mockStatic(AutoBuilder.class);
-        MockedStatic<RobotConfig> mockRobotConfig = mockStatic(RobotConfig.class);
-        MockedStatic<Logger> _ = mockStatic(Logger.class);
-        MockedStatic<RobotState> _ = mockStatic(RobotState.class)) {
-      mockRobotConfig.when(RobotConfig::fromGUISettings).thenReturn(mock(RobotConfig.class));
-      doAnswer(
-              invocation -> {
-                gyro.accept(invocation.getArgument(0));
-                return null;
-              })
-          .when(lowFreqGyroIO)
-          .updateInputs(any());
-      body.accept(
-          new SwerveDrive(
-              driveConstants,
-              lowFreqGyroIO,
-              flModuleIO,
-              frModuleIO,
-              blModuleIO,
-              brModuleIO,
-              robotPoseSupplier,
-              resetPoseConsumer));
-    }
   }
 }

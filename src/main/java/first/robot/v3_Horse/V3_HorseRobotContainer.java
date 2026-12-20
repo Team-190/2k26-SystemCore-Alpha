@@ -10,7 +10,6 @@ import edu.wpi.team190.gompeilib.io.gyro.phoenix.GyroIOPigeon2;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.phoenix.MotorIOTalonFX;
 import edu.wpi.team190.gompeilib.io.motor.sim.MotorIOSim;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.robot.RobotContainer;
 import edu.wpi.team190.gompeilib.robot.RobotMode;
 import edu.wpi.team190.gompeilib.robot.mechanisms.extension.Extension;
@@ -101,23 +100,16 @@ public class V3_HorseRobotContainer implements RobotContainer {
     if (Constants.getMode() != RobotMode.REPLAY) {
       switch (RobotConfig.ROBOT) {
         case V3_Horse:
-          PhoenixOdometryThread odometryThread =
-              PhoenixOdometryThread.getInstance(V3_HorseConstants.DRIVE_CONSTANTS);
           drive =
               new SwerveDrive(
                   V3_HorseConstants.DRIVE_CONSTANTS,
                   new GyroIOPigeon2(
                       V3_HorseConstants.DRIVE_CONSTANTS.gyroConfig(),
-                      odometryThread,
                       V3_HorseRobotState::setHeadingUpdateTimestamp),
-                  SwerveModuleHardwareTalonFX.create(
-                      V3_HorseConstants.DRIVE_CONFIG.frontLeft(), odometryThread),
-                  SwerveModuleHardwareTalonFX.create(
-                      V3_HorseConstants.DRIVE_CONFIG.frontRight(), odometryThread),
-                  SwerveModuleHardwareTalonFX.create(
-                      V3_HorseConstants.DRIVE_CONFIG.backLeft(), odometryThread),
-                  SwerveModuleHardwareTalonFX.create(
-                      V3_HorseConstants.DRIVE_CONFIG.backRight(), odometryThread),
+                  SwerveModuleHardwareTalonFX.create(V3_HorseConstants.DRIVE_CONFIG.frontLeft()),
+                  SwerveModuleHardwareTalonFX.create(V3_HorseConstants.DRIVE_CONFIG.frontRight()),
+                  SwerveModuleHardwareTalonFX.create(V3_HorseConstants.DRIVE_CONFIG.backLeft()),
+                  SwerveModuleHardwareTalonFX.create(V3_HorseConstants.DRIVE_CONFIG.backRight()),
                   V3_HorseRobotState::getGlobalPose,
                   V3_HorseRobotState::resetPose);
           updateStateAfterDrive();
@@ -508,7 +500,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
             new Subsystem() {
               @Override
               public void periodic() {
-                V3_HorseRobotState.periodic(drive.getYawVelocity(), drive.getOdometrySamples());
+                V3_HorseRobotState.periodic(drive.getYawVelocity(), drive.getOdometrySample());
               }
             });
   }

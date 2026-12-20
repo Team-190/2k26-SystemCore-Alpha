@@ -57,7 +57,7 @@ public final class SwerveModuleConstantsConversions {
    *
    * @param constants the generated module constants
    * @param bus the bus the module's devices are on
-   * @param odometryFrequency how often the odometry thread samples positions
+   * @param odometryFrequency the rate the motor positions are published at, for odometry
    * @param closedLoopRampPeriod the torque-current closed-loop ramp period
    * @param driveModel the drive motor, to derive the drive plant from the drive inertia
    * @param turnModel the turn motor, to derive the turn plant from the steer inertia

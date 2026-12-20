@@ -13,24 +13,19 @@ import edu.wpi.team190.gompeilib.io.gyro.inputs.GyroTelemetry;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
 import edu.wpi.team190.gompeilib.io.phoenix.CANBuses;
 import edu.wpi.team190.gompeilib.io.phoenix.FaultSignals;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixUtil;
 import edu.wpi.team190.gompeilib.io.phoenix.SignalTracker;
 import edu.wpi.team190.gompeilib.logging.Trace;
-import java.util.Queue;
 import java.util.function.Consumer;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.networktables.NetworkTablesJNI;
 import org.wpilib.units.measure.*;
 
 /**
- * A Pigeon2 gyro. Logs every status signal the device publishes. Given an odometry thread, it also
- * captures yaw between main-loop cycles for odometry. Roll is about X, pitch about Y, yaw about Z.
+ * A Pigeon2 gyro. Logs every status signal the device publishes. Roll is about X, pitch about Y,
+ * yaw about Z.
  */
 public class GyroIOPigeon2 implements GyroIO {
   private final Pigeon2 pigeon;
-  private final Queue<Double> odometryTimestamps;
-  private final Queue<Double> odometryYawDegrees;
   private final Consumer<Long> headingUpdateTimestamp;
 
   private final StatusSignal<Integer> version;
@@ -74,25 +69,21 @@ public class GyroIOPigeon2 implements GyroIO {
   private boolean connected = false;
 
   /**
-   * Creates and configures a Pigeon2 without odometry sampling.
+   * Creates and configures a Pigeon2.
    *
    * @param config the gyro's config
    */
   public GyroIOPigeon2(GyroConfig config) {
-    this(config, null, null);
+    this(config, null);
   }
 
   /**
-   * Creates and configures a Pigeon2 whose yaw is also sampled by an odometry thread.
+   * Creates and configures a Pigeon2 that reports when it updates.
    *
    * @param config the gyro's config
-   * @param odometryThread the thread that samples yaw between cycles, or null for none
    * @param headingUpdateTimestamp called with the NetworkTables time of each update, or null
    */
-  public GyroIOPigeon2(
-      GyroConfig config,
-      PhoenixOdometryThread odometryThread,
-      Consumer<Long> headingUpdateTimestamp) {
+  public GyroIOPigeon2(GyroConfig config, Consumer<Long> headingUpdateTimestamp) {
     CANBus bus = CANBuses.toCANBus(config.bus);
     pigeon = new Pigeon2(config.canId, bus);
     PhoenixUtil.tryUntilOk(
@@ -150,14 +141,6 @@ public class GyroIOPigeon2 implements GyroIO {
         signals.trackFaults(
             pigeon, Pigeon2Fault.class, GyroSignal.FAULTS, GyroSignal.STICKY_FAULTS);
     signals.apply(pigeon, bus);
-
-    if (odometryThread != null) {
-      odometryTimestamps = odometryThread.makeTimestampQueue();
-      odometryYawDegrees = odometryThread.registerSignal(yaw);
-    } else {
-      odometryTimestamps = null;
-      odometryYawDegrees = null;
-    }
   }
 
   @Override
@@ -204,16 +187,6 @@ public class GyroIOPigeon2 implements GyroIO {
     faults.update();
     t.faults = faults.faults();
     t.stickyFaults = faults.stickyFaults();
-
-    if (odometryTimestamps != null) {
-      int samples = Math.min(odometryTimestamps.size(), odometryYawDegrees.size());
-      t.odometryTimestamps = new double[samples];
-      t.odometryYawPositions = new Rotation2d[samples];
-      for (int i = 0; i < samples; i++) {
-        t.odometryTimestamps[i] = odometryTimestamps.poll();
-        t.odometryYawPositions[i] = Rotation2d.fromDegrees(odometryYawDegrees.poll());
-      }
-    }
     if (headingUpdateTimestamp != null) {
       headingUpdateTimestamp.accept(NetworkTablesJNI.now());
     }

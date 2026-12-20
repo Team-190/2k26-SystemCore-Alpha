@@ -102,10 +102,7 @@ public class MotorTelemetryTest {
   public static final Map<String, String> TALONFX_FIELDS_WITHOUT_SIGNAL =
       IOTestSupport.with(
           IOTestSupport.COMMON_FIELDS_WITHOUT_SIGNAL,
-          Map.of(
-              "rotorAcceleration", "TalonFX publishes no rotor acceleration",
-              "odometryTimestamps", "filled from the high-frequency odometry thread",
-              "odometryPositions", "filled from the high-frequency odometry thread"));
+          Map.of("rotorAcceleration", "TalonFX publishes no rotor acceleration"));
 
   @Test
   public void testDefaultValues() throws IllegalAccessException {

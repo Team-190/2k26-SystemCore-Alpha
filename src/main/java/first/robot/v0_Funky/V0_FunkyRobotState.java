@@ -39,16 +39,12 @@ public class V0_FunkyRobotState {
   }
 
   public static void periodic(
-      double robotYawVelocity,
-      List<OdometrySample> odometrySamples,
-      ChassisVelocities chassisVelocities) {
+      double robotYawVelocity, OdometrySample odometrySample, ChassisVelocities chassisVelocities) {
     V0_FunkyRobotState.robotYawVelocity = robotYawVelocity;
     V0_FunkyRobotState.chassisVelocities = chassisVelocities;
 
-    for (OdometrySample sample : odometrySamples) {
-      localization.addOdometryObservation(
-          sample.timestamp(), sample.heading(), sample.modulePositions());
-    }
+    localization.addOdometryObservation(
+        odometrySample.timestamp(), odometrySample.heading(), odometrySample.modulePositions());
 
     Logger.recordOutput(NTPrefixes.POSE_DATA + "Global Pose", getGlobalPose());
   }

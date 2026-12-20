@@ -8,7 +8,6 @@ import static org.wpilib.units.Units.*;
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
-import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.SlotConfigs;
@@ -33,19 +32,13 @@ import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorControlMode;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetryTest;
-import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.io.phoenix.PhoenixUtil;
-import java.util.ArrayDeque;
-import java.util.List;
-import java.util.Queue;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
-import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.Frequency;
 
 public class MotorIOTalonFXTest extends GompeiLibTestBase {
@@ -204,9 +197,7 @@ public class MotorIOTalonFXTest extends GompeiLibTestBase {
                   "closedLoopVelocityError",
                   "differentialClosedLoopPositionReference",
                   "differentialClosedLoopPositionReferenceSlope",
-                  "differentialClosedLoopPositionError",
-                  "odometryTimestamps",
-                  "odometryPositions"),
+                  "differentialClosedLoopPositionError"),
               IOTestSupport.fieldsAtDefault(telemetry));
           assertTrue(io.isConnected());
           assertEquals(MotorControlMode.POSITION_VOLTAGE, telemetry.controlState.controlMode);
@@ -301,32 +292,6 @@ public class MotorIOTalonFXTest extends GompeiLibTestBase {
           verify(configurator).apply(limits.capture());
           assertFalse(limits.getValue().SupplyCurrentLimitEnable);
           assertEquals(30.0, limits.getValue().StatorCurrentLimit);
-        });
-  }
-
-  @Test
-  @SuppressWarnings("unchecked")
-  public void testSamplesPositionOnTheOdometryThread() throws Exception {
-    withMockedTalonFX(
-        okConfigurator(),
-        mocks -> {
-          PhoenixOdometryThread thread = mock(PhoenixOdometryThread.class);
-          Queue<Double> timestamps = new ArrayDeque<>(List.of(1.0, 2.0, 3.0));
-          Queue<Double> positions = new ArrayDeque<>(List.of(0.5, 0.75));
-          when(thread.makeTimestampQueue()).thenReturn(timestamps);
-          when(thread.registerSignal(any(StatusSignal.class))).thenReturn(positions);
-
-          MotorIO io = MotorIOTalonFX.factory(thread).create(config());
-          MotorTelemetry telemetry = new MotorTelemetry();
-          io.updateInputs(telemetry);
-
-          assertArrayEquals(new double[] {1.0, 2.0}, telemetry.status.odometryTimestamps);
-          assertArrayEquals(
-              new Angle[] {Rotations.of(0.5), Rotations.of(0.75)},
-              telemetry.status.odometryPositions);
-          assertEquals(List.of(3.0), List.copyOf(timestamps));
-          assertEquals("TalonFX", MotorIOTalonFX.factory(thread).family());
-          assertTrue(MotorIOTalonFX.factory(thread).supportsHardwareFollowing());
         });
   }
 

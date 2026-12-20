@@ -9,7 +9,6 @@ import edu.wpi.team190.gompeilib.io.gyro.phoenix.GyroIOPigeon2;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.phoenix.MotorIOTalonFX;
 import edu.wpi.team190.gompeilib.io.motor.sim.MotorIOSim;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.robot.RobotContainer;
 import edu.wpi.team190.gompeilib.robot.RobotMode;
 import edu.wpi.team190.gompeilib.robot.mechanisms.flywheel.GenericFlywheel;
@@ -61,23 +60,16 @@ public class V0_FunkyRobotContainer implements RobotContainer {
     if (Constants.getMode() != RobotMode.REPLAY) {
       switch (RobotConfig.ROBOT) {
         case V0_Funky:
-          PhoenixOdometryThread odometryThread =
-              PhoenixOdometryThread.getInstance(V0_FunkyConstants.DRIVE_CONSTANTS);
           drive =
               new SwerveDrive(
                   V0_FunkyConstants.DRIVE_CONSTANTS,
                   new GyroIOPigeon2(
                       V0_FunkyConstants.DRIVE_CONSTANTS.gyroConfig(),
-                      odometryThread,
                       V0_FunkyRobotState::setHeadingUpdateTimestamp),
-                  SwerveModuleHardwareTalonFX.create(
-                      V0_FunkyConstants.DRIVE_CONFIG.frontLeft(), odometryThread),
-                  SwerveModuleHardwareTalonFX.create(
-                      V0_FunkyConstants.DRIVE_CONFIG.frontRight(), odometryThread),
-                  SwerveModuleHardwareTalonFX.create(
-                      V0_FunkyConstants.DRIVE_CONFIG.backLeft(), odometryThread),
-                  SwerveModuleHardwareTalonFX.create(
-                      V0_FunkyConstants.DRIVE_CONFIG.backRight(), odometryThread),
+                  SwerveModuleHardwareTalonFX.create(V0_FunkyConstants.DRIVE_CONFIG.frontLeft()),
+                  SwerveModuleHardwareTalonFX.create(V0_FunkyConstants.DRIVE_CONFIG.frontRight()),
+                  SwerveModuleHardwareTalonFX.create(V0_FunkyConstants.DRIVE_CONFIG.backLeft()),
+                  SwerveModuleHardwareTalonFX.create(V0_FunkyConstants.DRIVE_CONFIG.backRight()),
                   V0_FunkyRobotState::getGlobalPose,
                   V0_FunkyRobotState::resetPose);
           updateStateAfterDrive();
@@ -186,7 +178,7 @@ public class V0_FunkyRobotContainer implements RobotContainer {
               public void periodic() {
                 V0_FunkyRobotState.periodic(
                     drive.getYawVelocity(),
-                    drive.getOdometrySamples(),
+                    drive.getOdometrySample(),
                     drive.getMeasuredChassisVelocities());
               }
             });

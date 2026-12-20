@@ -123,19 +123,13 @@ public class SwerveModuleTest extends GompeiLibTestBase {
         .build();
   }
 
-  private static void report(MotorIO motor, Angle position, double velocityRadPerSec, int samples) {
+  private static void report(MotorIO motor, Angle position, double velocityRadPerSec) {
     doAnswer(
             invocation -> {
               MotorTelemetry t = invocation.getArgument(0);
               t.status.connected = true;
               t.feedback.position = position;
               t.feedback.velocity = RadiansPerSecond.of(velocityRadPerSec);
-              t.status.odometryTimestamps = new double[samples];
-              t.status.odometryPositions = new Angle[samples];
-              for (int i = 0; i < samples; i++) {
-                t.status.odometryTimestamps[i] = i;
-                t.status.odometryPositions[i] = position;
-              }
               return null;
             })
         .when(motor)
@@ -156,8 +150,8 @@ public class SwerveModuleTest extends GompeiLibTestBase {
       SwerveModule module = module(OutputType.VOLTAGE, OutputType.VOLTAGE);
       MotorIO drive = motors.get(0);
       MotorIO turn = motors.get(1);
-      report(drive, Radians.of(10.0), 4.0, 2);
-      report(turn, Degrees.of(30.0), 0.0, 2);
+      report(drive, Radians.of(10.0), 4.0);
+      report(turn, Degrees.of(30.0), 0.0);
 
       module.updateInputs();
       module.periodic();
@@ -176,34 +170,9 @@ public class SwerveModuleTest extends GompeiLibTestBase {
           module.getPosition());
       assertEquals(4.0 * WHEEL_RADIUS, module.getState().velocity, 1e-9);
 
-      report(turn, Degrees.of(390.0), 0.0, 2);
+      report(turn, Degrees.of(390.0), 0.0);
       module.updateInputs();
       assertEquals(30.0, module.getAngle().getDegrees(), 1e-9);
-      report(turn, Degrees.of(30.0), 0.0, 2);
-      module.updateInputs();
-
-      assertArrayEquals(new double[] {0.0, 1.0}, module.getOdometryTimestamps());
-      assertEquals(2, module.getOdometryPositions().length);
-      assertEquals(10.0 * WHEEL_RADIUS, module.getOdometryPositions()[1].distance, 1e-9);
-      assertEquals(30.0, module.getOdometryPositions()[1].angle.getDegrees(), 1e-9);
-    }
-  }
-
-  @Test
-  public void testOdometryUsesTheFewestSamples() {
-    try (MockedStatic<Logger> _ = mockStatic(Logger.class)) {
-      SwerveModule module = module(OutputType.VOLTAGE, OutputType.VOLTAGE);
-      report(motors.get(0), Radians.of(1.0), 0.0, 3);
-      report(motors.get(1), Radians.of(0.0), 0.0, 1);
-
-      module.updateInputs();
-      module.periodic();
-      assertEquals(1, module.getOdometryPositions().length);
-
-      report(motors.get(1), Radians.of(0.0), 0.0, 5);
-      module.updateInputs();
-      module.periodic();
-      assertEquals(3, module.getOdometryPositions().length);
     }
   }
 

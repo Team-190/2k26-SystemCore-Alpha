@@ -55,10 +55,7 @@ public class GyroTelemetryTest {
   public static final Map<String, String> PIGEON2_FIELDS_WITHOUT_SIGNAL =
       IOTestSupport.with(
           IOTestSupport.COMMON_FIELDS_WITHOUT_SIGNAL,
-          Map.of(
-              "isCalibrating", "Pigeon2 publishes no calibration state",
-              "odometryTimestamps", "filled from the high-frequency odometry thread",
-              "odometryYawPositions", "filled from the high-frequency odometry thread"));
+          Map.of("isCalibrating", "Pigeon2 publishes no calibration state"));
 
   @Test
   public void testDefaultValues() throws IllegalAccessException {

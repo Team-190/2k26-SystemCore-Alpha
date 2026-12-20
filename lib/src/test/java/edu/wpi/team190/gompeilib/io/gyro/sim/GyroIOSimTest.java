@@ -7,7 +7,6 @@ import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.io.gyro.inputs.GyroTelemetryAutoLogged;
 import org.junit.jupiter.api.Test;
-import org.wpilib.system.Timer;
 
 public class GyroIOSimTest extends GompeiLibTestBase {
 
@@ -29,10 +28,6 @@ public class GyroIOSimTest extends GompeiLibTestBase {
     assertEquals(1.0, telemetry.accelerationZ.in(Gs), 1e-9);
     assertEquals(Math.cos(0.5), telemetry.quaternionW, 1e-9);
     assertEquals(Math.sin(0.5), telemetry.quaternionZ, 1e-9);
-    assertEquals(1, telemetry.odometryTimestamps.length);
-    assertEquals(Timer.getTimestamp(), telemetry.odometryTimestamps[0], 1.0);
-    assertEquals(
-        telemetry.yawPosition.in(Radians), telemetry.odometryYawPositions[0].getRadians(), 1e-9);
   }
 
   @Test

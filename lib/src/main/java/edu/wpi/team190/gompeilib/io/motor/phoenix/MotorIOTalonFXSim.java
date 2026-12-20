@@ -10,7 +10,6 @@ import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.motor.outputs.FollowerRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.MotorRequest;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.io.physics.MechanismSim;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -49,19 +48,7 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX {
    * @param mechanism the physics model it drives or reads
    */
   public MotorIOTalonFXSim(MotorConfig config, MechanismSim mechanism) {
-    this(config, mechanism, null);
-  }
-
-  /**
-   * Creates a simulated TalonFX whose position is also sampled by an odometry thread.
-   *
-   * @param config the motor's config
-   * @param mechanism the physics model it drives or reads
-   * @param odometryThread the thread that samples position between cycles, or null for none
-   */
-  public MotorIOTalonFXSim(
-      MotorConfig config, MechanismSim mechanism, PhoenixOdometryThread odometryThread) {
-    this(config, mechanism, odometryThread, true);
+    this(config, mechanism, true);
   }
 
   /**
@@ -70,15 +57,10 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX {
    *
    * @param config the motor's config
    * @param mechanism the physics model it drives or reads
-   * @param odometryThread the thread that samples position between cycles, or null for none
    * @param threaded whether the shared sim thread steps this motor
    */
-  MotorIOTalonFXSim(
-      MotorConfig config,
-      MechanismSim mechanism,
-      PhoenixOdometryThread odometryThread,
-      boolean threaded) {
-    super(config, odometryThread);
+  MotorIOTalonFXSim(MotorConfig config, MechanismSim mechanism, boolean threaded) {
+    super(config);
     this.mechanism = mechanism;
     this.simState = talonFX.getSimState();
     this.driver = mechanism.claimDriver(this);
@@ -151,23 +133,10 @@ public class MotorIOTalonFXSim extends MotorIOTalonFX {
    * @return the factory
    */
   public static MotorIOFactory factory(MechanismSim mechanism) {
-    return factory(mechanism, null);
-  }
-
-  /**
-   * Returns a factory for simulated TalonFXs sharing one mechanism, their positions sampled by an
-   * odometry thread.
-   *
-   * @param mechanism the physics model
-   * @param odometryThread the thread, or null for none
-   * @return the factory
-   */
-  public static MotorIOFactory factory(
-      MechanismSim mechanism, PhoenixOdometryThread odometryThread) {
     return new MotorIOFactory() {
       @Override
       public MotorIO create(MotorConfig config) {
-        return new MotorIOTalonFXSim(config, mechanism, odometryThread);
+        return new MotorIOTalonFXSim(config, mechanism);
       }
 
       @Override

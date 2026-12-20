@@ -187,7 +187,9 @@ public class V3_HorseConstants {
   public static final double DRIVER_DEADBAND = 0.1;
   public static final double OPERATOR_DEADBAND = 0.1;
 
-  /** Converts one module's Tuner X constants, sampling odometry at {@link #ODOMETRY_FREQUENCY}. */
+  /**
+   * Converts one module's Tuner X constants, publishing positions at {@link #ODOMETRY_FREQUENCY}.
+   */
   private static SwerveModuleConfig module(
       SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration>
           constants) {

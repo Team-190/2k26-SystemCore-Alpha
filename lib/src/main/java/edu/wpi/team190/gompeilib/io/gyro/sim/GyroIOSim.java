@@ -5,15 +5,13 @@ import static org.wpilib.units.Units.*;
 import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.io.gyro.inputs.GyroTelemetry;
 import edu.wpi.team190.gompeilib.io.gyro.interfaces.GyroIO;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.system.RobotController;
-import org.wpilib.system.Timer;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 
 /**
  * A simulated gyro. Whatever drives the simulation sets the yaw rate; the gyro integrates it each
- * cycle and reports one odometry sample per cycle.
+ * cycle.
  */
 public class GyroIOSim implements GyroIO {
   private double yawRadians = 0.0;
@@ -51,7 +49,5 @@ public class GyroIOSim implements GyroIO {
     telemetry.quaternionW = Math.cos(yawRadians / 2.0);
     telemetry.quaternionZ = Math.sin(yawRadians / 2.0);
     telemetry.supplyVoltage = Volts.of(RobotController.getBatteryVoltage());
-    telemetry.odometryTimestamps = new double[] {Timer.getTimestamp()};
-    telemetry.odometryYawPositions = new Rotation2d[] {Rotation2d.fromRadians(yawRadians)};
   }
 }

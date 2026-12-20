@@ -14,7 +14,6 @@ import edu.wpi.team190.gompeilib.io.led.sim.LEDIOSim;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.phoenix.MotorIOTalonFX;
 import edu.wpi.team190.gompeilib.io.motor.sim.MotorIOSim;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.robot.RobotContainer;
 import edu.wpi.team190.gompeilib.robot.RobotMode;
 import edu.wpi.team190.gompeilib.robot.mechanisms.arm.Arm;
@@ -119,23 +118,20 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
     if (Constants.getMode() != RobotMode.REPLAY) {
       switch (RobotConfig.ROBOT) {
         case V1_DoomSpiral:
-          PhoenixOdometryThread odometryThread =
-              PhoenixOdometryThread.getInstance(V1_DoomSpiralConstants.DRIVE_CONSTANTS);
           drive =
               new SwerveDrive(
                   V1_DoomSpiralConstants.DRIVE_CONSTANTS,
                   new GyroIOPigeon2(
                       V1_DoomSpiralConstants.DRIVE_CONSTANTS.gyroConfig(),
-                      odometryThread,
                       V1_DoomSpiralRobotState::setHeadingUpdateTimestamp),
                   SwerveModuleHardwareTalonFX.create(
-                      V1_DoomSpiralConstants.DRIVE_CONFIG.frontLeft(), odometryThread),
+                      V1_DoomSpiralConstants.DRIVE_CONFIG.frontLeft()),
                   SwerveModuleHardwareTalonFX.create(
-                      V1_DoomSpiralConstants.DRIVE_CONFIG.frontRight(), odometryThread),
+                      V1_DoomSpiralConstants.DRIVE_CONFIG.frontRight()),
                   SwerveModuleHardwareTalonFX.create(
-                      V1_DoomSpiralConstants.DRIVE_CONFIG.backLeft(), odometryThread),
+                      V1_DoomSpiralConstants.DRIVE_CONFIG.backLeft()),
                   SwerveModuleHardwareTalonFX.create(
-                      V1_DoomSpiralConstants.DRIVE_CONFIG.backRight(), odometryThread),
+                      V1_DoomSpiralConstants.DRIVE_CONFIG.backRight()),
                   V1_DoomSpiralRobotState::getGlobalPose,
                   V1_DoomSpiralRobotState::resetPose);
           updateStateAfterDrive();
@@ -355,8 +351,7 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
             new Subsystem() {
               @Override
               public void periodic() {
-                V1_DoomSpiralRobotState.periodic(
-                    drive.getYawVelocity(), drive.getOdometrySamples());
+                V1_DoomSpiralRobotState.periodic(drive.getYawVelocity(), drive.getOdometrySample());
               }
             });
   }

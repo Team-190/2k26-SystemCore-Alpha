@@ -9,7 +9,6 @@ import edu.wpi.team190.gompeilib.io.base.CANBusId;
 import edu.wpi.team190.gompeilib.io.gyro.config.GyroConfig;
 import edu.wpi.team190.gompeilib.io.gyro.config.GyroSignal;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
-import java.util.concurrent.locks.ReentrantLock;
 import lombok.Builder;
 import lombok.NonNull;
 import org.wpilib.math.geometry.Translation2d;
@@ -25,8 +24,6 @@ import org.wpilib.units.measure.Distance;
 
 @Builder(setterPrefix = "with")
 public class SwerveDriveConstants {
-  @Builder.Default public final ReentrantLock reentrantLock = new ReentrantLock();
-
   @NonNull public final DriveConfig driveConfig;
 
   /**
@@ -49,13 +46,18 @@ public class SwerveDriveConstants {
 
   @NonNull public final AutoAlignConstants autoAlignConstants;
 
+  /**
+   * The rate the drive and turn positions and the gyro yaw are published at, in hertz. Keep it at
+   * or above the loop rate so odometry reads a fresh value every cycle.
+   */
   @NonNull public final Double odometryFrequency;
+
   @NonNull public final Double driverDeadband;
   @NonNull public final Double operatorDeadband;
 
   /**
    * Returns the drive gyro's config: the Pigeon2 on the drive bus, with yaw published at the
-   * odometry rate so the odometry thread can sample it.
+   * odometry rate so odometry reads a fresh value every cycle.
    *
    * @return the gyro config
    */

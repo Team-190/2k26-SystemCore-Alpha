@@ -261,7 +261,7 @@ public class V2_TurnoverRobotState {
   @Trace
   public static void periodic(
       double robotYawVelocity,
-      List<OdometrySample> odometrySamples,
+      OdometrySample odometrySample,
       Rotation2d turretRotation,
       boolean isTurretWrapping,
       ChassisVelocities robotVelocity,
@@ -269,10 +269,8 @@ public class V2_TurnoverRobotState {
       boolean holding) {
     V2_TurnoverRobotState.robotYawVelocity = robotYawVelocity;
 
-    for (OdometrySample sample : odometrySamples) {
-      localization.addOdometryObservation(
-          sample.timestamp(), sample.heading(), sample.modulePositions());
-    }
+    localization.addOdometryObservation(
+        odometrySample.timestamp(), odometrySample.heading(), odometrySample.modulePositions());
 
     Pose2d hubPose = getHubZonePose();
 

@@ -12,7 +12,6 @@ import edu.wpi.team190.gompeilib.io.motor.config.CurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
-import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.io.motor.outputs.PositionRequest;
@@ -22,7 +21,6 @@ import edu.wpi.team190.gompeilib.logging.Trace;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDriveConstants.DriveConfig;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import lombok.Getter;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.SwerveModulePosition;
@@ -51,8 +49,6 @@ public class SwerveModule {
   private final Alert driveDisconnectedAlert;
   private final Alert turnDisconnectedAlert;
   private final Alert turnEncoderDisconnectedAlert;
-  @Getter private SwerveModulePosition[] odometryPositions = new SwerveModulePosition[] {};
-  @Getter private double[] odometryTimestamps = new double[] {};
 
   /**
    * Creates a module.
@@ -140,26 +136,6 @@ public class SwerveModule {
 
   @Trace
   public void periodic() {
-    // Calculate positions for odometry. Both motors are sampled together.
-    MotorTelemetry driveTelemetry = drive.leader();
-    MotorTelemetry turnTelemetry = turn.leader();
-    int sampleCount =
-        Math.min(
-            driveTelemetry.status.odometryTimestamps.length,
-            Math.min(
-                driveTelemetry.status.odometryPositions.length,
-                turnTelemetry.status.odometryPositions.length));
-    odometryTimestamps = new double[sampleCount];
-    odometryPositions = new SwerveModulePosition[sampleCount];
-    for (int i = 0; i < sampleCount; i++) {
-      odometryTimestamps[i] = driveTelemetry.status.odometryTimestamps[i];
-      double positionMeters =
-          driveTelemetry.status.odometryPositions[i].in(Radians) * wheelRadiusMeters();
-      odometryPositions[i] =
-          new SwerveModulePosition(
-              positionMeters, new Rotation2d(turnTelemetry.status.odometryPositions[i]));
-    }
-
     // Update alerts
     driveDisconnectedAlert.set(!drive.isConnected());
     turnDisconnectedAlert.set(!turn.isConnected());

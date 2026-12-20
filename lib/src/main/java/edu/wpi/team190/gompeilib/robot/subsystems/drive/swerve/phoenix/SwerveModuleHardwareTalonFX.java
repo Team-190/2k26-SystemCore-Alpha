@@ -2,7 +2,6 @@ package edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.phoenix;
 
 import edu.wpi.team190.gompeilib.io.encoder.phoenix.AbsoluteEncoderIOCANcoder;
 import edu.wpi.team190.gompeilib.io.motor.phoenix.MotorIOTalonFX;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveModuleConfig;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveModuleHardware;
 
@@ -11,17 +10,15 @@ public final class SwerveModuleHardwareTalonFX {
   private SwerveModuleHardwareTalonFX() {}
 
   /**
-   * Builds a module's hardware, with both motors' positions sampled by the odometry thread.
+   * Builds a module's hardware.
    *
    * @param config the module's config
-   * @param odometryThread the thread that samples motor positions between cycles
    * @return the hardware
    */
-  public static SwerveModuleHardware create(
-      SwerveModuleConfig config, PhoenixOdometryThread odometryThread) {
+  public static SwerveModuleHardware create(SwerveModuleConfig config) {
     return new SwerveModuleHardware(
-        MotorIOTalonFX.factory(odometryThread),
-        MotorIOTalonFX.factory(odometryThread),
+        MotorIOTalonFX.FACTORY,
+        MotorIOTalonFX.FACTORY,
         new AbsoluteEncoderIOCANcoder(config.encoder()));
   }
 }

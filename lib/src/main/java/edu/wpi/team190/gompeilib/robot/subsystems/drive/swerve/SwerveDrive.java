@@ -16,9 +16,7 @@ import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
-import edu.wpi.team190.gompeilib.io.phoenix.PhoenixOdometryThread;
 import edu.wpi.team190.gompeilib.logging.Trace;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -41,6 +39,7 @@ import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import org.wpilib.math.linalg.VecBuilder;
 import org.wpilib.math.linalg.Vector;
 import org.wpilib.math.numbers.N2;
+import org.wpilib.system.Timer;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularVelocityUnit;
 import org.wpilib.units.DistanceUnit;
@@ -62,8 +61,8 @@ public class SwerveDrive extends SubsystemBase {
   @Getter private Rotation2d rawGyroRotation;
   private final SwerveModulePosition[] lastModulePositions;
 
-  /** The odometry samples that arrived since the last loop, oldest first. */
-  @Getter private List<OdometrySample> odometrySamples = List.of();
+  /** This loop's odometry sample; before the first {@link #periodic()}, zeroed positions. */
+  @Getter private OdometrySample odometrySample;
 
   @Getter private ChassisVelocities measuredChassisVelocities;
 
@@ -131,10 +130,10 @@ public class SwerveDrive extends SubsystemBase {
           new SwerveModulePosition()
         };
 
-    this.robotPoseSupplier = robotPoseSupplier;
+    odometrySample =
+        new OdometrySample(Timer.getTimestamp(), rawGyroRotation, lastModulePositions.clone());
 
-    // Start the odometry thread (no-op if no device registered a high-frequency signal)
-    PhoenixOdometryThread.getInstance(driveConstants).start();
+    this.robotPoseSupplier = robotPoseSupplier;
 
     autoPathController =
         new AutoPathController(
@@ -187,14 +186,9 @@ public class SwerveDrive extends SubsystemBase {
 
   @Trace
   public void periodic() {
-    driveConstants.reentrantLock.lock();
-    try {
-      gyroIO.updateInputs(gyroInputs);
-      for (int i = 0; i < 4; i++) {
-        modules[i].updateInputs();
-      }
-    } finally {
-      driveConstants.reentrantLock.unlock();
+    gyroIO.updateInputs(gyroInputs);
+    for (int i = 0; i < 4; i++) {
+      modules[i].updateInputs();
     }
 
     Logger.processInputs("Drive/Gyro", gyroInputs);
@@ -216,47 +210,35 @@ public class SwerveDrive extends SubsystemBase {
     Logger.recordOutput("SwerveStates/Measured", getModuleStates());
     Logger.recordOutput("SwerveChassisVelocities/Measured", measuredChassisVelocities);
 
-    // Update odometry
-    double[] sampleTimestamps =
-        modules[0].getOdometryTimestamps(); // All signals are sampled together
-    int sampleCount = sampleTimestamps.length;
-    List<OdometrySample> samples = new ArrayList<>(sampleCount);
-    for (int i = 0; i < sampleCount; i++) {
-      // Read wheel positions and deltas from each module
-      SwerveModulePosition[] modulePositions = new SwerveModulePosition[4];
-      SwerveModulePosition[] moduleDeltas = new SwerveModulePosition[4];
-      for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
-        modulePositions[moduleIndex] = modules[moduleIndex].getOdometryPositions()[i];
-        moduleDeltas[moduleIndex] =
-            new SwerveModulePosition(
-                modulePositions[moduleIndex].distance - lastModulePositions[moduleIndex].distance,
-                modulePositions[moduleIndex].angle);
-        lastModulePositions[moduleIndex] = modulePositions[moduleIndex];
-      }
-
-      // Update gyro angle
-      if (gyroInputs.connected) {
-        // Use the real gyro angle
-        rawGyroRotation =
-            i < gyroInputs.odometryYawPositions.length
-                ? gyroInputs.odometryYawPositions[i]
-                : new Rotation2d(gyroInputs.yawPosition);
-      } else {
-        // Use the angle delta from the kinematics and module deltas
-        Twist2d twist = kinematics.toTwist2d(moduleDeltas);
-        rawGyroRotation = rawGyroRotation.plus(new Rotation2d(twist.dtheta));
-      }
-      samples.add(new OdometrySample(sampleTimestamps[i], rawGyroRotation, modulePositions));
-
-      ChassisVelocities chassisSpeeds = kinematics.toChassisVelocities(getModuleStates());
-      measuredChassisVelocities = chassisSpeeds;
-      Translation2d rawFieldRelativeVelocity =
-          new Translation2d(chassisSpeeds.vx, chassisSpeeds.vy).rotateBy(getRawGyroRotation());
-
-      filteredX = xFilter.calculate(rawFieldRelativeVelocity.getX());
-      filteredY = yFilter.calculate(rawFieldRelativeVelocity.getY());
+    // Update odometry: read wheel positions and deltas from each module
+    SwerveModulePosition[] modulePositions = getModulePositions();
+    SwerveModulePosition[] moduleDeltas = new SwerveModulePosition[4];
+    for (int moduleIndex = 0; moduleIndex < 4; moduleIndex++) {
+      moduleDeltas[moduleIndex] =
+          new SwerveModulePosition(
+              modulePositions[moduleIndex].distance - lastModulePositions[moduleIndex].distance,
+              modulePositions[moduleIndex].angle);
+      lastModulePositions[moduleIndex] = modulePositions[moduleIndex];
     }
-    odometrySamples = List.copyOf(samples);
+
+    // Update gyro angle
+    if (gyroInputs.connected) {
+      // Use the real gyro angle
+      rawGyroRotation = new Rotation2d(gyroInputs.yawPosition);
+    } else {
+      // Use the angle delta from the kinematics and module deltas
+      Twist2d twist = kinematics.toTwist2d(moduleDeltas);
+      rawGyroRotation = rawGyroRotation.plus(new Rotation2d(twist.dtheta));
+    }
+    odometrySample = new OdometrySample(Timer.getTimestamp(), rawGyroRotation, modulePositions);
+
+    ChassisVelocities chassisSpeeds = kinematics.toChassisVelocities(getModuleStates());
+    measuredChassisVelocities = chassisSpeeds;
+    Translation2d rawFieldRelativeVelocity =
+        new Translation2d(chassisSpeeds.vx, chassisSpeeds.vy).rotateBy(getRawGyroRotation());
+
+    filteredX = xFilter.calculate(rawFieldRelativeVelocity.getX());
+    filteredY = yFilter.calculate(rawFieldRelativeVelocity.getY());
   }
 
   /**

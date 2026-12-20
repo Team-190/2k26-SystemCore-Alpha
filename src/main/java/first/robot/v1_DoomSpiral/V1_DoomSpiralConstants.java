@@ -170,7 +170,9 @@ public class V1_DoomSpiralConstants {
               GompeiTunables.value("Drive/Auto Align/Angular Threshold", Radians.of(0.25)))
           .build();
 
-  /** Converts one module's Tuner X constants, sampling odometry at {@link #ODOMETRY_FREQUENCY}. */
+  /**
+   * Converts one module's Tuner X constants, publishing positions at {@link #ODOMETRY_FREQUENCY}.
+   */
   private static SwerveModuleConfig module(
       SwerveModuleConstants<TalonFXConfiguration, TalonFXConfiguration, CANcoderConfiguration>
           constants) {
