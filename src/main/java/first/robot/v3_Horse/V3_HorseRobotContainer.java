@@ -51,7 +51,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.Subsystem;
-import org.wpilib.command2.button.CommandNiDsXboxController;
+import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -89,12 +89,12 @@ public class V3_HorseRobotContainer implements RobotContainer {
   private String lastPublishedAuto = null;
   private boolean lastPublishedFlipped = false;
 
-  private final CommandNiDsXboxController driver = new CommandNiDsXboxController(0);
+  private final CommandXboxController driver = new CommandXboxController(0);
 
   @SuppressWarnings("unused")
   private final XKeysInput xkeys = new XKeysInput(1);
 
-  private final CommandNiDsXboxController operator = new CommandNiDsXboxController(2);
+  private final CommandXboxController operator = new CommandXboxController(2);
 
   public V3_HorseRobotContainer() {
     if (Constants.getMode() != RobotMode.REPLAY) {
@@ -120,7 +120,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
                   MotorIOTalonFX.FACTORY,
                   MotorIOTalonFX.FACTORY,
                   MotorIOTalonFX.FACTORY,
-                  () -> driver.getRightTriggerAxis());
+                  () -> driver.getRightTrigger());
           shooter =
               new V3_HorseShooter(
                   MotorIOTalonFX.FACTORY,
@@ -172,7 +172,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
                       Extension.simMechanism(V3_HorseIntakeConstants.LEFT_EXTENSION_CONSTANTS)),
                   MotorIOSim.factory(
                       Extension.simMechanism(V3_HorseIntakeConstants.RIGHT_EXTENSION_CONSTANTS)),
-                  () -> driver.getRightTriggerAxis());
+                  () -> driver.getRightTrigger());
           shooter =
               new V3_HorseShooter(
                   MotorIOSim.factory(
@@ -226,7 +226,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
               MotorIO.REPLAY_FACTORY,
               MotorIO.REPLAY_FACTORY,
               MotorIO.REPLAY_FACTORY,
-              () -> driver.getRightTriggerAxis());
+              () -> driver.getRightTrigger());
     }
     if (shooter == null) {
       shooter =
@@ -414,7 +414,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .onFalse(stopShooter("driver-X-false"));
 
     driver
-        .start()
+        .menu()
         .onTrue(
             shooter
                 .setFlywheelVelocity(RadiansPerSecond.of(165))
@@ -477,8 +477,8 @@ public class V3_HorseRobotContainer implements RobotContainer {
     operator.b().onTrue(shooter.incrementHoodAngle().withName("operator-B-true"));
     operator.a().onTrue(shooter.decrementHoodAngle().withName("operator-A-true"));
 
-    operator.back().onTrue(shooter.setGoal(ShooterGoal.STOW).withName("operator-back-true"));
-    operator.start().onTrue(intake.resetIntakeZeroPosition().withName("operator-start-true"));
+    operator.view().onTrue(shooter.setGoal(ShooterGoal.STOW).withName("operator-back-true"));
+    operator.menu().onTrue(intake.resetIntakeZeroPosition().withName("operator-start-true"));
 
     operator
         .leftStick()

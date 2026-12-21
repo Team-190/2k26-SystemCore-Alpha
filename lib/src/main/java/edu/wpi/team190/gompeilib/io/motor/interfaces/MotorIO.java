@@ -67,5 +67,13 @@ public interface MotorIO
         public String family() {
           return "Replay";
         }
+
+        // Replayed followers do nothing, but must count as hardware followers so a group accepts
+        // the
+        // same closed-loop requests in replay as it does on the robot.
+        @Override
+        public boolean supportsHardwareFollowing() {
+          return true;
+        }
       };
 }

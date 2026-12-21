@@ -334,6 +334,17 @@ public class MotorControllerGroupTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void testReplayedGroupAcceptsClosedLoop() {
+    MotorControllerGroup group =
+        new MotorControllerGroup(
+            leader().withFollower(new FollowerMotor(2, MotorAlignment.OPPOSED)).build(),
+            MotorIO.REPLAY_FACTORY);
+
+    assertEquals(List.of(FollowMode.HARDWARE), group.followModes());
+    assertDoesNotThrow(() -> group.setControl(POSITION));
+  }
+
+  @Test
   public void shouldRejectClosedLoopWithMirroredFollower() {
     RecordingFactory factory = new RecordingFactory("Vendor", true);
     MotorControllerGroup group =
