@@ -1,0 +1,59 @@
+// Refuses to deploy to a controller that is not on the robot the code was built for.
+//
+// Apply this after the deploy block, with the class whose static ROBOT field names the robot (an
+// enum implementing RobotIdentity):
+//   ext.robotConfigClass = "first.robot.RobotConfig"
+//   apply from: "lib/gradle/robot-identity.gradle"
+//
+// To deploy anyway: ./gradlew deploy -PskipRobotCheck
+
+def configClassName = project.ext.robotConfigClass
+def target = deploy.targets.systemcore
+def discovery = target.targetDiscoveryTask
+def robotClasspath = sourceSets.main.runtimeClasspath
+def skipCheck = project.hasProperty("skipRobotCheck")
+
+// This is a task rather than the target's onlyIf because GradleRIO reports a failed onlyIf as the
+// robot not being found, which hides the reason.
+def checkRobotIdentity = tasks.register("checkRobotIdentity") {
+    group = "DeployUtils"
+    description = "Checks that the connected controller is on the robot this code is built for"
+    dependsOn discovery, robotClasspath
+
+    doLast {
+        if (skipCheck) {
+            logger.warn("WARNING: robot check skipped. This code may be built for a different robot!")
+            return
+        }
+
+        // The device tree ends the serial number with a null character
+        def result = discovery.get().activeContext.execute(
+                "tr -d '\\0' < /sys/firmware/devicetree/base/serial-number")
+        if (result.exitCode != 0) {
+            throw new GradleException("Could not read the controller's serial number: ${result.result}\n" +
+            "To deploy anyway, add -PskipRobotCheck")
+        }
+
+        def loader = new URLClassLoader(
+                robotClasspath.files.collect { it.toURI().toURL() } as URL[],
+                ClassLoader.platformClassLoader)
+        try {
+            def robot = loader.loadClass(configClassName).getField("ROBOT").get(null)
+            def problem = loader.loadClass("edu.wpi.team190.gompeilib.robot.RobotIdentity")
+                    .getMethod("findProblem", Enum, String)
+                    .invoke(null, robot, result.result)
+            if (problem.isPresent()) {
+                throw new GradleException("${problem.get()}\n" +
+                "ROBOT and the serial numbers are in ${configClassName}. To deploy anyway, add -PskipRobotCheck")
+            }
+            logger.lifecycle("Connected to ${robot}, as built for.")
+        } finally {
+            loader.close()
+        }
+    }
+}
+
+// Every artifact waits for the check, including the one that stops the running robot code
+target.artifacts.all {
+    dependsOn checkRobotIdentity
+}
