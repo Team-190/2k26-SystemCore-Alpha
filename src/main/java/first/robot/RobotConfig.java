@@ -1,17 +1,17 @@
 package first.robot;
 
 public final class RobotConfig {
-  public static final RobotType ROBOT = RobotType.V3_Horse;
+  public static final RobotType ROBOT = RobotType.V3_HORSE;
 
   public enum RobotType {
-    V0_Funky,
-    V0_Funky_SIM,
-    V1_DoomSpiral,
-    V1_DoomSpiral_SIM,
-    V2_Turnover,
-    V2_Turnover_SIM,
-    V3_Horse,
-    V3_Horse_SIM;
+    V0_FUNKY,
+    V0_FUNKY_SIM,
+    V1_DOOMSPIRAL,
+    V1_DOOMSPIRAL_SIM,
+    V2_TURNOVER,
+    V2_TURNOVER_SIM,
+    V3_HORSE,
+    V3_HORSE_SIM;
 
     RobotType() {}
 

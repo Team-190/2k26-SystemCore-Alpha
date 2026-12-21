@@ -77,10 +77,10 @@ public class Robot extends LoggedRobot {
     setChoreoDirectory();
     robotContainer =
         switch (RobotConfig.ROBOT) {
-          case V0_Funky, V0_Funky_SIM -> new V0_FunkyRobotContainer();
-          case V1_DoomSpiral, V1_DoomSpiral_SIM -> new V1_DoomSpiralRobotContainer();
-          case V2_Turnover, V2_Turnover_SIM -> new V2_TurnoverRobotContainer();
-          case V3_Horse, V3_Horse_SIM -> new V3_HorseRobotContainer();
+          case V0_FUNKY, V0_FUNKY_SIM -> new V0_FunkyRobotContainer();
+          case V1_DOOMSPIRAL, V1_DOOMSPIRAL_SIM -> new V1_DoomSpiralRobotContainer();
+          case V2_TURNOVER, V2_TURNOVER_SIM -> new V2_TurnoverRobotContainer();
+          case V3_HORSE, V3_HORSE_SIM -> new V3_HorseRobotContainer();
         };
 
     startupTimestamp = Timer.getTimestamp();

@@ -117,7 +117,7 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
 
     if (Constants.getMode() != RobotMode.REPLAY) {
       switch (RobotConfig.ROBOT) {
-        case V1_DoomSpiral:
+        case V1_DOOMSPIRAL:
           drive =
               new SwerveDrive(
                   V1_DoomSpiralConstants.DRIVE_CONSTANTS,
@@ -171,7 +171,7 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
           leds = new V1_DoomSpiralCANdle(new LEDIOCANdle(V1_DoomSpiralCANdleConstants.LED_CONFIG));
           break;
 
-        case V1_DoomSpiral_SIM:
+        case V1_DOOMSPIRAL_SIM:
           drive =
               new SwerveDrive(
                   V1_DoomSpiralConstants.DRIVE_CONSTANTS,

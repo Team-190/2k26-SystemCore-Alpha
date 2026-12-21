@@ -99,7 +99,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
   public V3_HorseRobotContainer() {
     if (Constants.getMode() != RobotMode.REPLAY) {
       switch (RobotConfig.ROBOT) {
-        case V3_Horse:
+        case V3_HORSE:
           drive =
               new SwerveDrive(
                   V3_HorseConstants.DRIVE_CONSTANTS,
@@ -141,7 +141,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
                       VisionCoprocessorHardwareLimelight4.create()));
 
           break;
-        case V3_Horse_SIM:
+        case V3_HORSE_SIM:
           drive =
               new SwerveDrive(
                   V3_HorseConstants.DRIVE_CONSTANTS,
