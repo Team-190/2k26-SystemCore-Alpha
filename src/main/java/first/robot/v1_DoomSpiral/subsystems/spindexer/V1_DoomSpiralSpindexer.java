@@ -165,11 +165,11 @@ public class V1_DoomSpiralSpindexer extends SubsystemBase {
   }
 
   public Command increaseFeederVoltage() {
-    return Commands.runOnce(feeder.getVoltageGoal()::increment);
+    return Commands.runOnce(() -> feeder.getVoltageGoal().increment());
   }
 
   public Command decreaseFeederVoltage() {
-    return Commands.runOnce(feeder.getVoltageGoal()::decrement);
+    return Commands.runOnce(() -> feeder.getVoltageGoal().decrement());
   }
 
   public Command agitateSpindexer() {

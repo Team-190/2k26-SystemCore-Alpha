@@ -366,11 +366,11 @@ public class V2_TurnoverShooter extends SubsystemBase {
   }
 
   public Command incrementFlywheelVelocity() {
-    return Commands.runOnce(flywheel.getVelocityGoal()::increment);
+    return Commands.runOnce(() -> flywheel.getVelocityGoal().increment());
   }
 
   public Command decrementFlywheelVelocity() {
-    return Commands.runOnce(flywheel.getVelocityGoal()::decrement);
+    return Commands.runOnce(() -> flywheel.getVelocityGoal().decrement());
   }
 
   public Command incrementFlywheelVelocityThreshold() {
@@ -414,11 +414,11 @@ public class V2_TurnoverShooter extends SubsystemBase {
   }
 
   public Command incrementTurretZero() {
-    return Commands.runOnce(turret.getPositionGoal()::increment);
+    return Commands.runOnce(() -> turret.getPositionGoal().increment());
   }
 
   public Command decrementTurretZero() {
-    return Commands.runOnce(turret.getPositionGoal()::decrement);
+    return Commands.runOnce(() -> turret.getPositionGoal().decrement());
   }
 
   public Command resetHoodZero() {
