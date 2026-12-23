@@ -455,17 +455,16 @@ public class Turret {
     double max = constants.arm.armParameters.maxAngle().in(Radians);
     double ref = reference.in(Radians);
     double closest = ref + Math.IEEEremainder(heading.in(Radians) - ref, 2.0 * Math.PI);
-    // The nearest angle, then the next-nearest on either side, at least half a turn away
-    double best = Double.NaN;
+    // The nearest angle, then a turn either side of it. None of those is nearer than the nearest,
+    // and the travel is one span, so if the nearest is outside it at most one of the others is
+    // inside: the first inside is the nearest inside.
     for (double candidate :
         new double[] {closest, closest - 2.0 * Math.PI, closest + 2.0 * Math.PI}) {
-      if (candidate >= min
-          && candidate <= max
-          && (Double.isNaN(best) || Math.abs(candidate - ref) < Math.abs(best - ref))) {
-        best = candidate;
+      if (candidate >= min && candidate <= max) {
+        return Radians.of(candidate);
       }
     }
-    return Radians.of(Double.isNaN(best) ? Math.max(min, Math.min(max, closest)) : best);
+    return Radians.of(Math.max(min, Math.min(max, closest)));
   }
 
   /**

@@ -405,6 +405,41 @@ public class TurretTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void testAimsAtTheNearerOfTwoAnglesForTheSameHeadingInsideItsTravel() {
+    // A travel of 0 to 615 degrees at 300: an aim of 0 degrees is both 0 and 360, and 360 is nearer
+    reading = t -> t.feedback.position = Degrees.of(300);
+    Turret turret = turretFromZeroTo615();
+    turret.periodic();
+    turret.setFieldRelativeGoal(new Translation2d(1, 0));
+    turret.periodic();
+
+    assertEquals(TurretState.CLOSED_LOOP_AUTO_AIM_CONTROL, turret.getState());
+    PositionRequest.PositionVoltage request =
+        assertInstanceOf(PositionRequest.PositionVoltage.class, lastRequest());
+    assertEquals(360.0, request.position().in(Degrees), 1e-6);
+  }
+
+  @Test
+  public void testClampsAnAimNoAngleOfWhichIsInsideItsTravel() {
+    // A travel of -90 to 90 degrees: an aim straight behind is out of reach, so it clamps to 90
+    Turret turret =
+        turret(
+            TurretConstants.builder()
+                .withArm(arm(OutputType.VOLTAGE, Degrees.of(-90), Degrees.of(90)))
+                .withRobotToTurretTransform(new Transform3d())
+                .withAimingFeedforwardGains(voltsFeedforward(0.0))
+                .build());
+    turret.periodic();
+    turret.setFieldRelativeGoal(new Translation2d(-1, 0));
+    turret.periodic();
+
+    assertEquals(TurretState.CLOSED_LOOP_AUTO_AIM_CONTROL, turret.getState());
+    PositionRequest.PositionVoltage request =
+        assertInstanceOf(PositionRequest.PositionVoltage.class, lastRequest());
+    assertEquals(90.0, request.position().in(Degrees), 1e-6);
+  }
+
+  @Test
   public void testUnwrapsToAnAimBelowZeroWhenItIsOnlyInReachTheLongWay() {
     reading = t -> t.feedback.position = Degrees.of(20);
     Turret turret = turretFromZeroTo615();
