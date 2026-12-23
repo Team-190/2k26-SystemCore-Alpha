@@ -46,6 +46,8 @@ public final class OpenLoopControl<U extends Unit> implements MechanismCore.Cont
   private final BiFunction<Measure<U>, RequestOptions, MotorRequest> requests;
 
   @Getter private Setpoint<U> goal;
+  // The goal a measure is written to, so a setpoint a caller passed in is never changed
+  private final Setpoint<U> ownGoal;
 
   private OpenLoopControl(
       MechanismCore core,
@@ -57,6 +59,7 @@ public final class OpenLoopControl<U extends Unit> implements MechanismCore.Cont
     this.core = Objects.requireNonNull(core, "core");
     this.name = name;
     this.goal = Objects.requireNonNull(goal, "goal");
+    this.ownGoal = goal.copyAt(goal.getSetpoint());
     this.tolerance = Objects.requireNonNull(tolerance, "tolerance");
     this.reading = reading;
     this.requests = requests;
@@ -234,12 +237,14 @@ public final class OpenLoopControl<U extends Unit> implements MechanismCore.Cont
   }
 
   /**
-   * Sets the goal and makes this the active control.
+   * Sets the goal and makes this the active control. The goal goes to this control's own setpoint,
+   * with the first goal's step and limits, so a setpoint passed in earlier is left alone.
    *
    * @param output the goal
    */
   public void setGoal(Measure<U> output) {
-    goal.setSetpoint(Objects.requireNonNull(output, "output"));
+    ownGoal.setSetpoint(Objects.requireNonNull(output, "output"));
+    goal = ownGoal;
     core.activate(this);
   }
 

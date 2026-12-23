@@ -37,6 +37,8 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
   private final GainSlots gainSlots = new GainSlots();
 
   @Getter private Setpoint<V> goal;
+  // The goal a measure is written to, so a setpoint a caller passed in is never changed
+  private final Setpoint<V> ownGoal;
   @Getter private Feedforward feedforward;
   @Getter private VelocityProfileMode profileMode = VelocityProfileMode.UNPROFILED;
   @Getter private RequestOptions options = RequestOptions.DEFAULT;
@@ -80,6 +82,7 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
     this.core = core;
     this.conversion = Objects.requireNonNull(conversion, "conversion");
     this.goal = Objects.requireNonNull(goal, "goal");
+    this.ownGoal = goal.copyAt(goal.getSetpoint());
     this.tolerance = Objects.requireNonNull(tolerance, "tolerance");
     this.foc = foc;
     this.feedforward = Feedforward.zero(outputType);
@@ -87,12 +90,15 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
   }
 
   /**
-   * Sets the goal, keeping the feedforward and output type, and makes this the active control.
+   * Sets the goal, keeping the feedforward and output type, and makes this the active control. The
+   * goal goes to this control's own setpoint, with the first goal's step and limits, so a setpoint
+   * passed in earlier is left alone.
    *
    * @param velocity the goal
    */
   public void setGoal(Measure<V> velocity) {
-    goal.setSetpoint(velocity);
+    ownGoal.setSetpoint(velocity);
+    goal = ownGoal;
     core.activate(this);
   }
 

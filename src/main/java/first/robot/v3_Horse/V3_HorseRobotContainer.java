@@ -381,8 +381,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .onFalse(intake.releaseManualExtend().withName("driver-rightTrigger-false"));
 
     driver
-        .getHID()
-        .povDown()
+        .dpadDown()
         .onTrue(
             V3_HorseCompositeCommands.resetHeading(
                     V3_HorseRobotState::resetPose,
@@ -442,8 +441,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .whileTrue(intake.extakeRollers().withName("operator-rightTrigger-true"))
         .onFalse(intake.setRollerState(RollerState.IDLE).withName("operator-rightTrigger-false"));
     operator
-        .getHID()
-        .povUp()
+        .dpadUp()
         .whileTrue(
             Commands.runOnce(
                     () ->
@@ -454,8 +452,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .onFalse(rollerFloor.setState(RollerFloorState.STOP).withName("operator-dPadUp-false"));
 
     operator
-        .getHID()
-        .povDown()
+        .dpadDown()
         .whileTrue(
             Commands.runOnce(
                     () ->
@@ -465,12 +462,9 @@ public class V3_HorseRobotContainer implements RobotContainer {
                 .withName("operator-dPadDown-true"))
         .onFalse(rollerFloor.setState(RollerFloorState.STOP).withName("operator-dPadDown-false"));
 
-    operator.getHID().povLeft().onTrue(shooter.resetHoodZero().withName("operator-dPadLeft-true"));
+    operator.dpadLeft().onTrue(shooter.resetHoodZero().withName("operator-dPadLeft-true"));
 
-    operator
-        .getHID()
-        .povRight()
-        .onTrue(intake.zeroExtensions().withName("operator-dPadRight-true"));
+    operator.dpadRight().onTrue(intake.zeroExtensions().withName("operator-dPadRight-true"));
 
     operator.y().onTrue(shooter.incrementFlywheelVelocity().withName("operator-Y-true"));
     operator.x().onTrue(shooter.decrementFlywheelVelocity().withName("operator-X-true"));

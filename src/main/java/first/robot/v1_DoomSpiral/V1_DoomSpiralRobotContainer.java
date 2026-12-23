@@ -62,7 +62,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.Subsystem;
-import org.wpilib.command2.button.CommandNiDsXboxController;
+import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -91,7 +91,7 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
 
   private final XboxElite2Input driver = new XboxElite2Input(0);
   private final XKeysInput xkeys = new XKeysInput(1);
-  private final CommandNiDsXboxController operator = new CommandNiDsXboxController(2);
+  private final CommandXboxController operator = new CommandXboxController(2);
 
   private final LoggedNetworkChooser<Command> autoChooser;
 
@@ -665,18 +665,16 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
                 .withName("op-rb-while"))
         .onFalse(intake.stopRollerOverride().withName("op-rb-false"));
 
-    operator.getHID().povUp().onTrue(climber.setPositionDefault().withName("op-povUp"));
-    operator.getHID().povDown().onTrue(climber.resetClimberZero().withName("op-povDown"));
+    operator.dpadUp().onTrue(climber.setPositionDefault().withName("op-povUp"));
+    operator.dpadDown().onTrue(climber.resetClimberZero().withName("op-povDown"));
 
     operator
-        .getHID()
-        .povRight()
+        .dpadRight()
         .whileTrue(climber.clockwiseSlow().withName("op-povRight-while"))
         .onFalse(climber.setVoltage(0).withName("op-povRight-false"));
 
     operator
-        .getHID()
-        .povLeft()
+        .dpadLeft()
         .whileTrue(climber.counterClockwiseSlow().withName("op-povLeft-while"))
         .onFalse(climber.setVoltage(0).withName("op-povLeft-false"));
 
@@ -701,10 +699,10 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
                 .withName("op-rs-while"))
         .onFalse(intake.setLinkageVoltage(0).withName("op-rs-false"));
 
-    operator.start().onTrue(intake.resetIntakeZero().withName("op-start"));
+    operator.menu().onTrue(intake.resetIntakeZero().withName("op-start"));
 
     operator
-        .back()
+        .view()
         .whileTrue(
             spindexer
                 .setVoltage(-V1_DoomSpiralSpindexerConstants.SPINDEXER_SLOW_VOLTAGE)

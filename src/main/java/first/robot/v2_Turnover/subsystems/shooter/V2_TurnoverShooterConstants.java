@@ -38,7 +38,7 @@ public class V2_TurnoverShooterConstants {
 
   public static final AngularVelocity LEFT_TRENCH_SHOT_FLYWHEEL_SPEED =
       RotationsPerSecond.of(26.679);
-  public static final Angle LEFT_TRENCH_SHOT_HOOD_ANGLE = Rotations.of(0.273);
+  public static final Angle LEFT_TRENCH_SHOT_HOOD_ANGLE = Radians.of(0.273);
   public static final Translation2d LEFT_TRENCH_SHOT_LOCATION =
       new Translation2d(
           FieldConstants.LeftTrench.openingTopLeft.getX(),
@@ -46,33 +46,33 @@ public class V2_TurnoverShooterConstants {
 
   public static final AngularVelocity RIGHT_TRENCH_SHOT_FLYWHEEL_SPEED =
       RotationsPerSecond.of(27.980);
-  public static final Angle RIGHT_TRENCH_SHOT_HOOD_ANGLE = Rotations.of(0.314);
+  public static final Angle RIGHT_TRENCH_SHOT_HOOD_ANGLE = Radians.of(0.314);
   public static final Translation2d RIGHT_TRENCH_SHOT_LOCATION =
       new Translation2d(
           FieldConstants.RightTrench.openingTopLeft.getX(),
           FieldConstants.RightTrench.openingTopLeft.getY() - FieldConstants.RightTrench.width / 2);
 
   public static final AngularVelocity HUB_SHOT_FLYWHEEL_SPEED = RotationsPerSecond.of(23);
-  public static final Angle HUB_SHOT_HOOD_ANGLE = Rotations.of(0);
+  public static final Angle HUB_SHOT_HOOD_ANGLE = Radians.of(0);
   public static final Translation2d HUB_SHOT_LOCATION =
       new Translation2d(
           FieldConstants.LinesVertical.starting - Units.inchesToMeters(29.000 / 2),
           FieldConstants.LinesHorizontal.center); // Robot width: 29.000
 
   public static final AngularVelocity RIGHT_CORNER_SHOT_FLYWHEEL_SPEED = RotationsPerSecond.of(35);
-  public static final Angle RIGHT_CORNER_SHOT_HOOD_ANGLE = Rotations.of(0.44);
+  public static final Angle RIGHT_CORNER_SHOT_HOOD_ANGLE = Radians.of(0.44);
   public static final Translation2d RIGHT_CORNER_SHOT_LOCATION =
       new Translation2d(Units.inchesToMeters(29.000 / 2), Units.inchesToMeters(29.000 / 2));
 
   public static final AngularVelocity LEFT_CORNER_SHOT_FLYWHEEL_SPEED = RotationsPerSecond.of(35);
-  public static final Angle LEFT_CORNER_SHOT_HOOD_ANGLE = Rotations.of(0.440);
+  public static final Angle LEFT_CORNER_SHOT_HOOD_ANGLE = Radians.of(0.440);
   public static final Translation2d LEFT_CORNER_SHOT_LOCATION =
       new Translation2d(
           Units.inchesToMeters(29.000 / 2),
           FieldConstants.fieldWidth - Units.inchesToMeters(29.000 / 2));
 
   public static final AngularVelocity TOWER_SHOT_FLYWHEEL_SPEED = RotationsPerSecond.of(26.49);
-  public static final Angle TOWER_SHOT_HOOD_ANGLE = Degrees.of(0.267);
+  public static final Angle TOWER_SHOT_HOOD_ANGLE = Radians.of(0.267);
   public static final Translation2d TOWER_SHOT_LOCATION =
       new Translation2d(
           FieldConstants.Tower.frontFaceX + Units.inchesToMeters(29.000 / 2),

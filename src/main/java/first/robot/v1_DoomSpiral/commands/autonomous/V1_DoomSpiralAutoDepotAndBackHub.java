@@ -57,8 +57,7 @@ public class V1_DoomSpiralAutoDepotAndBackHub {
         // Follow the path
 
         AutoBuilder.followPath(DEPOT_AND_BACK_HUB_PATH_1),
-        // As with Choreo, this corrects toward the end of path 2, not path 1
-        V1_DoomSpiralAutoPaths.correctToEnd(DEPOT_AND_BACK_HUB_PATH_2),
+        V1_DoomSpiralAutoPaths.correctToEnd(DEPOT_AND_BACK_HUB_PATH_1),
 
         // Stop drive
 

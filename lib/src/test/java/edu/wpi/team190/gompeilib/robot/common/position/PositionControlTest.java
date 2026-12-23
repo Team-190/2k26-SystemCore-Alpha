@@ -102,6 +102,20 @@ public class PositionControlTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void testMeasureGoalLeavesASharedSetpointAlone() {
+    Setpoint<DistanceUnit> first = new Setpoint<>(Meters.of(0.2), Meters.of(0.1));
+    PositionControl<DistanceUnit> control = control(first);
+    Setpoint<DistanceUnit> shared = new Setpoint<>(Meters.of(0.3), Meters.of(0.1));
+
+    control.setGoal(Meters.of(1.0));
+    assertEquals(Meters.of(0.2), first.getSetpoint());
+    control.setGoal(shared);
+    control.setGoal(Meters.of(0.7));
+    assertEquals(Meters.of(0.3), shared.getSetpoint());
+    assertEquals(Meters.of(0.7), control.getGoal().getSetpoint());
+  }
+
+  @Test
   public void testGoalWithoutFeedforwardKeepsTheFeedforward() {
     PositionControl<DistanceUnit> control = control(new Setpoint<>(Meters.of(0), Meters.of(0.1)));
     control.setGoal(Meters.of(1.0), Feedforward.amps(Amps.of(5.0)));

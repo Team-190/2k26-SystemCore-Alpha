@@ -400,6 +400,18 @@ public class SwerveDriveTest extends GompeiLibTestBase {
       notifyGains.invoke(otherTranslation);
       assertEquals(
           4.0, pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneMeterAhead).vx, 1e-9);
+      // The same for rotation: tuning the set no longer in use leaves heading control alone
+      PathPlannerTrajectoryState oneRadianLeft = new PathPlannerTrajectoryState();
+      oneRadianLeft.fieldSpeeds = new ChassisVelocities();
+      oneRadianLeft.pose = new Pose2d(0.0, 0.0, new Rotation2d(1.0));
+      var otherRotation = SwerveDriveConstantsTest.rotationGains(5.0, 0.0);
+      drive.useAutoGains(otherTranslation, otherRotation);
+      f.set(driveConstants.autoRotationGains, null);
+      notifyGains.invoke(driveConstants.autoRotationGains);
+      assertEquals(
+          5.0,
+          pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneRadianLeft).omega,
+          1e-9);
       drive.useDefaultAutoGains();
       assertEquals(
           withDefaults,

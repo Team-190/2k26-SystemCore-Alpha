@@ -113,21 +113,19 @@ public class Intake extends SubsystemBase {
     else {
       switch (intakeState) {
         case STOW:
-          roller.setVoltageGoal(normalVoltageSetpoint);
           if (!linkage.atPositionGoal()) roller.setVoltageGoal(Volts.of(constants.extakeVoltage));
           else roller.setVoltageGoal(Volts.of(0.0));
           break;
         case INTAKE:
           if (fastIntakeRollers.getAsBoolean()) {
-            roller.setVoltageGoal(normalVoltageSetpoint);
             roller.setVoltageGoal(Volts.of(constants.intakeVoltage));
           } else {
+            // The slow intake carries the operator's speed offset
+            overrideVoltageSetpoint.setSetpoint(Volts.of(constants.slowIntakeVoltage));
             roller.setVoltageGoal(overrideVoltageSetpoint);
-            roller.setVoltageGoal(Volts.of(constants.slowIntakeVoltage));
           }
           break;
         case AGITATE:
-          roller.setVoltageGoal(normalVoltageSetpoint);
           roller.setVoltageGoal(Volts.of(constants.agitateVoltage));
           break;
         default:

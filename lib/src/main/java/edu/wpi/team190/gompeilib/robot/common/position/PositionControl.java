@@ -35,6 +35,8 @@ public final class PositionControl<P extends Unit> implements MechanismCore.Cont
   private final GainSlots gainSlots = new GainSlots();
 
   @Getter private Setpoint<P> goal;
+  // The goal a measure is written to, so a setpoint a caller passed in is never changed
+  private final Setpoint<P> ownGoal;
   @Getter private Feedforward feedforward;
   @Getter private ProfileMode profileMode = ProfileMode.PROFILED;
   @Getter private RequestOptions options = RequestOptions.DEFAULT;
@@ -78,6 +80,7 @@ public final class PositionControl<P extends Unit> implements MechanismCore.Cont
     this.core = core;
     this.conversion = Objects.requireNonNull(conversion, "conversion");
     this.goal = Objects.requireNonNull(goal, "goal");
+    this.ownGoal = goal.copyAt(goal.getSetpoint());
     this.tolerance = Objects.requireNonNull(tolerance, "tolerance");
     this.foc = foc;
     this.feedforward = Feedforward.zero(outputType);
@@ -85,12 +88,15 @@ public final class PositionControl<P extends Unit> implements MechanismCore.Cont
   }
 
   /**
-   * Sets the goal, keeping the feedforward and output type, and makes this the active control.
+   * Sets the goal, keeping the feedforward and output type, and makes this the active control. The
+   * goal goes to this control's own setpoint, with the first goal's step and limits, so a setpoint
+   * passed in earlier is left alone.
    *
    * @param position the goal
    */
   public void setGoal(Measure<P> position) {
-    goal.setSetpoint(position);
+    ownGoal.setSetpoint(position);
+    goal = ownGoal;
     core.activate(this);
   }
 

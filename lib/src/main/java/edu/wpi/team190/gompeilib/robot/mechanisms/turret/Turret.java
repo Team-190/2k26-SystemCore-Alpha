@@ -202,13 +202,23 @@ public class Turret {
       case OPEN_LOOP_VOLTAGE_CONTROL -> arm.setVoltageGoal(voltageGoal);
       case OPEN_LOOP_CURRENT_CONTROL -> arm.setCurrentGoal(currentGoal);
       case CLOSED_LOOP_AUTO_AIM_CONTROL -> {
-        positionGoal.setSetpoint(
-            angleToGoal(translationGoal, robotPoseSupplier.get()).getMeasure());
-        internalPositionGoal.setSetpoint(
-            findClosest(Radians.of(positionGoal.getNewSetpoint().in(Radians)), getPosition()));
-        arm.setPositionProfileMode(ProfileMode.UNPROFILED);
-        arm.setPositionGoal(
-            internalPositionGoal, aimingFeedforward(calculateFeedforward(translationGoal)));
+        // The aim is within ±180°, so turn it into an angle inside the travel before the goal's
+        // limits see it: a travel of 0° to 615° would otherwise clamp every negative aim to 0°.
+        Angle aim =
+            nearestInTravel(
+                angleToGoal(translationGoal, robotPoseSupplier.get()).getMeasure(), getPosition());
+        positionGoal.setSetpoint(aim);
+        if (Math.abs(aim.in(Radians) - getPosition().in(Radians)) > Math.PI) {
+          // The heading is only in reach the long way round: unwrap along the profile to it
+          previousState = state;
+          state = TurretState.UNWRAPPING;
+          setProfiledGoal(aim);
+        } else {
+          internalPositionGoal.setSetpoint(positionGoal.getNewSetpoint());
+          arm.setPositionProfileMode(ProfileMode.UNPROFILED);
+          arm.setPositionGoal(
+              internalPositionGoal, aimingFeedforward(calculateFeedforward(translationGoal)));
+        }
       }
       default -> {}
     }
@@ -436,10 +446,26 @@ public class Turret {
     return Commands.runOnce(() -> state = TurretState.IDLE).andThen(arm.characterize());
   }
 
-  private static Angle findClosest(Angle target, Angle current) {
-    double currentRad = current.in(Radians);
-    double diff = target.in(Radians) - currentRad;
-    return Radians.of(currentRad + Math.IEEEremainder(diff, 2 * Math.PI));
+  /**
+   * The angle for a heading that is inside the turret's travel and nearest a reference. If no angle
+   * for the heading is inside the travel, the nearest one, clamped to the travel.
+   */
+  private Angle nearestInTravel(Angle heading, Angle reference) {
+    double min = constants.arm.armParameters.minAngle().in(Radians);
+    double max = constants.arm.armParameters.maxAngle().in(Radians);
+    double ref = reference.in(Radians);
+    double closest = ref + Math.IEEEremainder(heading.in(Radians) - ref, 2.0 * Math.PI);
+    // The nearest angle, then the next-nearest on either side, at least half a turn away
+    double best = Double.NaN;
+    for (double candidate :
+        new double[] {closest, closest - 2.0 * Math.PI, closest + 2.0 * Math.PI}) {
+      if (candidate >= min
+          && candidate <= max
+          && (Double.isNaN(best) || Math.abs(candidate - ref) < Math.abs(best - ref))) {
+        best = candidate;
+      }
+    }
+    return Radians.of(Double.isNaN(best) ? Math.max(min, Math.min(max, closest)) : best);
   }
 
   /**
