@@ -39,8 +39,8 @@ public final class RobotConfig {
     }
 
     /**
-     * The robot's deploy subdirectory (for its Choreo trajectories and dashboard layout), shared by
-     * the real robot and its sim.
+     * The robot's deploy subdirectory (for its dashboard layout), shared by the real robot and its
+     * sim.
      */
     public String deployDirectory() {
       return name().toLowerCase().replaceFirst("_sim$", "");

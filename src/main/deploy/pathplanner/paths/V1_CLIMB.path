@@ -1,0 +1,109 @@
+{
+  "version": "2025.0",
+  "waypoints": [
+    {
+      "anchor": {
+        "x": 3.562410,
+        "y": 3.953890
+      },
+      "prevControl": null,
+      "nextControl": {
+        "x": 2.984230,
+        "y": 3.877747
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 1.741310,
+        "y": 3.714490
+      },
+      "prevControl": {
+        "x": 2.314114,
+        "y": 3.746769
+      },
+      "nextControl": {
+        "x": 1.450585,
+        "y": 3.698107
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 0.599590,
+        "y": 3.737000
+      },
+      "prevControl": {
+        "x": 0.883701,
+        "y": 3.702184
+      },
+      "nextControl": {
+        "x": 0.552888,
+        "y": 3.742723
+      },
+      "isLocked": false,
+      "linkedName": null
+    },
+    {
+      "anchor": {
+        "x": 0.448540,
+        "y": 3.772730
+      },
+      "prevControl": {
+        "x": 0.495288,
+        "y": 3.761295
+      },
+      "nextControl": null,
+      "isLocked": false,
+      "linkedName": null
+    }
+  ],
+  "rotationTargets": [
+    {
+      "waypointRelativePos": 1.0000,
+      "rotationDegrees": 90.000
+    },
+    {
+      "waypointRelativePos": 2.0000,
+      "rotationDegrees": 90.000
+    }
+  ],
+  "constraintZones": [
+    {
+      "name": "Constraints Zone",
+      "minWaypointRelativePos": 0.0,
+      "maxWaypointRelativePos": 3.0,
+      "constraints": {
+        "maxVelocity": 0.50,
+        "maxAcceleration": 9.00,
+        "maxAngularVelocity": 540.0,
+        "maxAngularAcceleration": 720.0,
+        "nominalVoltage": 12.0,
+        "unlimited": false
+      }
+    }
+  ],
+  "pointTowardsZones": [],
+  "eventMarkers": [],
+  "globalConstraints": {
+      "maxVelocity": 3.50,
+      "maxAcceleration": 9.00,
+      "maxAngularVelocity": 540.0,
+      "maxAngularAcceleration": 720.0,
+      "nominalVoltage": 12.0,
+      "unlimited": false
+  },
+  "goalEndState": {
+    "velocity": 0,
+    "rotation": 90.000
+  },
+  "reversed": false,
+  "folder": "V1_DoomSpiral",
+  "idealStartingState": {
+    "velocity": 0,
+    "rotation": 90.000
+  },
+  "useDefaultConstraints": false
+}

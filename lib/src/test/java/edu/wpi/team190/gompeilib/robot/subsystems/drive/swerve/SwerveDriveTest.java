@@ -384,7 +384,27 @@ public class SwerveDriveTest extends GompeiLibTestBase {
       verify(flMotors.get(1), atLeastOnce())
           .updateGains(SlotConfig.position(driveConstants.turnGains), GainSlot.ZERO);
 
-      // TODO: restore choreoDrive test once ChoreoLib ships a WPILib 2027 alpha build.
+      // useAutoGains / useDefaultAutoGains: switch gains and back; only the set in use follows
+      // its edits
+      double withDefaults =
+          pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneMeterAhead).vx;
+      var otherTranslation = SwerveDriveConstantsTest.translationGains(4.0, 0.0);
+      drive.useAutoGains(otherTranslation, driveConstants.autoRotationGains);
+      // Using the same set again changes nothing
+      drive.useAutoGains(otherTranslation, driveConstants.autoRotationGains);
+      f.set(driveConstants.autoTranslationGains, null);
+      notifyGains.invoke(driveConstants.autoTranslationGains);
+      assertEquals(
+          4.0, pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneMeterAhead).vx, 1e-9);
+      f.set(otherTranslation, null);
+      notifyGains.invoke(otherTranslation);
+      assertEquals(
+          4.0, pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneMeterAhead).vx, 1e-9);
+      drive.useDefaultAutoGains();
+      assertEquals(
+          withDefaults,
+          pathController[0].calculateRobotRelativeSpeeds(Pose2d.ZERO, oneMeterAhead).vx,
+          1e-9);
 
       // getFieldRelativeVelocity
       Translation2d fieldRelVel = drive.getFieldRelativeVelocity();

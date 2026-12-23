@@ -2,7 +2,7 @@
 
 ## Context
 Every robot project (this repo, 2k26-Robot-Code, …) carries the same code in its own copy. Each copy has drifted:
-- **Auto path preview**: V3 keeps a `Map<String, Pose2d[]>` and polls `/Autonomous Modes/selected`. V1 pushes a preview from Choreo prerun commands. V0 and V2 have no preview, and V2 only logs the PathPlanner active path. Every robot state publishes its own `DashboardField` table (robot pose plus trajectory).
+- **Auto path preview**: V3 and V1 each keep a `Map<String, Pose2d[]>` and poll `/Autonomous Modes/selected`. V0 and V2 have no preview, and V2 only logs the PathPlanner active path. Every robot state publishes its own `DashboardField` table (robot pose plus trajectory).
 - **Robot state localization**: V0–V3 `*RobotState` each repeat the same work. They build `FieldZone`s and a `Localization`, feed `OdometrySample`s through it, gate vision on yaw rate (with different hard-coded limits: 10, 20 and 120 deg/s), and pick the red or blue zone with a global fallback (`getHubZonePose`/`getTowerZonePose` are copy-paste). They also log the global pose and publish the DashboardField robot pose. `AllianceFlipUtil` lives in robot code, so gompeilib can't flip anything.
 - **Gradle**: a ~300-line `build.gradle` per robot (deploy, eventDeploy, gversion, spotless, jacoco, lombok pin, aspectj, akit autolog). lib's own build repeats the spotless, lombok and jacoco blocks.
 - **Vendordeps**: the JSONs in the robot's `vendordeps/` and `lib/gradle/libs.versions.toml` are kept in step by hand.
@@ -35,8 +35,7 @@ Extend `lib/.../localization/`:
   - `addPathPlanner(String autoName, String... pathFiles)` loads `PathPlannerPath.fromPathFile(f).getPathPoses()`, concatenated, and is empty on failure. This replaces `V3_HorseAutoBackUpShoot.getTrajectory()` and `V3_HorseAutoDoubleDip.getTrajectory(...)`. PathPlanner is already `compileOnly` in lib. V3's mirrored paths use PathPlanner's own mirror; keep `getTrajectory`'s mirror flag by taking an optional `boolean mirror`.
   - `periodic()` republishes when the selection or alliance changes (the logic from V3 `robotPeriodic`), and clears the preview while autonomous is enabled.
   - `logActivePath()` installs the `PathPlannerLogging` active-path and target callbacks that V2 sets by hand.
-- Robot side: V3 swaps its map, subscriber and last-published fields for `AutoPreview`. V2 adds previews for its PathPlanner autos and drops its hand-set callbacks. V1 (Choreo, being retired) can register `add(name, () -> traj poses)`. Its Choreo prerun `setAutoTrajectory` calls get removed, along with the `autonomous().negate()` clear, which the helper now handles. Each container calls `autoPreview.periodic()` in `robotPeriodic`. Construct it inline in each container, following the no-helpers rule.
-- `BetterAutoChooser` is left untouched in this change. Removing it along with Choreo is a separate follow-up.
+- Robot side: V3 and V1 swap their maps, subscribers and last-published fields for `AutoPreview`. V1 registers its autos with `addPathPlanner`, passing the mirror flag for its right-side Simple autos. V2 adds previews for its PathPlanner autos and drops its hand-set callbacks. Each container calls `autoPreview.periodic()` in `robotPeriodic`. Construct it inline in each container, following the no-helpers rule.
 - Test: `AutoPreviewTest` covers selection changes, alliance flips, clearing during auto, and a missing path file.
 
 ## 4. Gradle convention plugins + vendordeps from lib
@@ -52,8 +51,8 @@ Small, independent plugins that a robot turns on by applying them:
 Each one is a single file and can be dropped without touching the others, which keeps them as small, isolated pieces.
 
 Vendordeps:
-- Move the shared JSONs (AdvantageKit, CommandsV2, LimelightLib, PathPlanner, Phoenix6, ChoreoLib) to `lib/vendordeps/`. The robot's `vendordeps/` keeps only robot-specific ones and ends up empty here. GradleRIO throws `DuplicateVendorDependencyException` if the same UUID is loaded twice, so they must be removed from the robot copy.
-- New `lib/gradle/vendordep-versions.settings.gradle`, applied from both the robot's and lib's `settings.gradle`. It reads `lib/vendordeps/*.json` and overrides the catalog versions (`from(files(toml)); version("phoenix6", json.version)` …) for phoenix6, advantagekit, pathplanner, choreo, limelight and commands. The toml keeps those keys only as placeholders with a comment pointing to the JSONs, so they can't drift.
+- Move the shared JSONs (AdvantageKit, CommandsV2, LimelightLib, PathPlanner, Phoenix6) to `lib/vendordeps/`. The robot's `vendordeps/` keeps only robot-specific ones and ends up empty here. GradleRIO throws `DuplicateVendorDependencyException` if the same UUID is loaded twice, so they must be removed from the robot copy.
+- New `lib/gradle/vendordep-versions.settings.gradle`, applied from both the robot's and lib's `settings.gradle`. It reads `lib/vendordeps/*.json` and overrides the catalog versions (`from(files(toml)); version("phoenix6", json.version)` …) for phoenix6, advantagekit, pathplanner, limelight and commands. The toml keeps those keys only as placeholders with a comment pointing to the JSONs, so they can't drift.
 - Also flag a pre-existing inconsistency: `frcYear '2027_alpha7'` sits beside GradleRIO `alpha-8`. Make `frcYear` one value in build-logic.
 
 Resulting robot `build.gradle` ≈ `plugins { id 'gompeilib.robot'; id 'gompeilib.event-deploy'; id 'gompeilib.backup-source' }` + `gompeiRobot { … }` + robot-only deps (jackson).

@@ -1,6 +1,5 @@
 package first.robot.v1_DoomSpiral;
 
-import edu.wpi.team190.gompeilib.auto.BetterAutoChooser;
 import edu.wpi.team190.gompeilib.io.camera.monocular.limelight.LimelightFieldMap;
 import edu.wpi.team190.gompeilib.io.encoder.phoenix.AbsoluteEncoderIOCANcoder;
 import edu.wpi.team190.gompeilib.io.gamepad.XKeysInput;
@@ -22,7 +21,6 @@ import edu.wpi.team190.gompeilib.robot.mechanisms.linkage.FourBarLinkage;
 import edu.wpi.team190.gompeilib.robot.mechanisms.roller.GenericRoller;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDrive;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveModuleHardware;
-import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.choreo.ChoreoFollower;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.DriveBehaviors;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.DriveSticks;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.commands.SwerveDriveCommands;
@@ -52,26 +50,29 @@ import first.robot.v1_DoomSpiral.subsystems.spindexer.V1_DoomSpiralSpindexer;
 import first.robot.v1_DoomSpiral.subsystems.spindexer.V1_DoomSpiralSpindexerConstants;
 import first.robot.v1_DoomSpiral.subsystems.swank.V1_DoomSpiralSwank;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedNetworkBoolean;
+import org.littletonrobotics.junction.networktables.LoggedNetworkChooser;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.Subsystem;
 import org.wpilib.command2.button.CommandNiDsXboxController;
-import org.wpilib.command2.button.RobotModeTriggers;
+import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.networktables.BooleanEntry;
 import org.wpilib.networktables.NetworkTable;
 import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.StringSubscriber;
 
 public class V1_DoomSpiralRobotContainer implements RobotContainer {
   private SwerveDrive drive;
-  private ChoreoFollower choreoFollower;
 
   @SuppressWarnings("unused")
   private V1_DoomSpiralSwank swank;
@@ -92,7 +93,40 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
   private final XKeysInput xkeys = new XKeysInput(1);
   private final CommandNiDsXboxController operator = new CommandNiDsXboxController(2);
 
-  private final BetterAutoChooser autoChooser;
+  private final LoggedNetworkChooser<Command> autoChooser;
+
+  private final StringSubscriber selectedAutoName =
+      NetworkTableInstance.getDefault()
+          .getStringTopic("/Autonomous Modes/selected/value")
+          .subscribe("");
+
+  private final Map<String, Pose2d[]> autoTrajectories =
+      Map.ofEntries(
+          Map.entry("Left Trench Simple", V1_DoomSpiralAutoTrenchSimple.getTrajectory(false)),
+          Map.entry(
+              "Left Trench Anti Bucks",
+              V1_DoomSpiralAutoTrench.getTrajectory("V1_LEFT_TRENCH_ANTI_BUCKS")),
+          Map.entry("Right Trench Simple", V1_DoomSpiralAutoTrenchSimple.getTrajectory(true)),
+          Map.entry(
+              "Right Trench Anti Bucks",
+              V1_DoomSpiralAutoTrench.getTrajectory("V1_RIGHT_TRENCH_ANTI_BUCKS")),
+          Map.entry("Depot And Back Hub", V1_DoomSpiralAutoDepotAndBackHub.getTrajectory()),
+          Map.entry("Climb", V1_DoomSpiralAutoClimb.getTrajectory()),
+          Map.entry(
+              "Left Trench Simple Crosses",
+              V1_DoomSpiralAutoTrench.getTrajectory("V1_LEFT_TRENCH_SIMPLE_CROSSES")),
+          Map.entry(
+              "Right Trench Simple Crosses",
+              V1_DoomSpiralAutoTrench.getTrajectory("V1_RIGHT_TRENCH_SIMPLE_CROSSES")),
+          Map.entry(
+              "Left Trench Anti Bucks Crosses",
+              V1_DoomSpiralAutoTrench.getTrajectory("V1_LEFT_TRENCH_ANTI_BUCKS_CROSSES")),
+          Map.entry(
+              "Right Trench Anti Bucks Crosses",
+              V1_DoomSpiralAutoTrench.getTrajectory("V1_RIGHT_TRENCH_ANTI_BUCKS_CROSSES")));
+
+  private String lastPublishedAuto = null;
+  private boolean lastPublishedFlipped = false;
   private final LoggedNetworkBoolean returnToMidChooser;
 
   private final NetworkTable pathAdjustmentTable =
@@ -325,14 +359,7 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
               });
     }
 
-    choreoFollower =
-        new ChoreoFollower(
-            drive,
-            V1_DoomSpiralConstants.DRIVE_CONSTANTS,
-            V1_DoomSpiralRobotState::getGlobalPose,
-            V1_DoomSpiralRobotState::resetPose);
-
-    autoChooser = new BetterAutoChooser(V1_DoomSpiralRobotState::resetPose);
+    autoChooser = new LoggedNetworkChooser<>("Autonomous Modes");
     returnToMidChooser = new LoggedNetworkBoolean("ReturnToNeutralZone", true);
 
     leftBumpEntry.set(false);
@@ -686,111 +713,92 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
   }
 
   private void configureAutos() {
-    new V1_DoomSpiralAutoTrajectoryCache();
+    autoChooser.addDefault("Nothing", Commands.none());
 
-    autoChooser.addCmd("Characterize: Hood", shooter::characterizeHood);
-    autoChooser.addCmd("Characterize: Flywheel", shooter::characterizeFlywheel);
-    autoChooser.addCmd("Characterize: Intake Linkage", intake::characterizeLinkage);
-    autoChooser.addCmd("Characterize: Climber", climber::characterize);
+    autoChooser.add("Characterize: Hood", shooter.characterizeHood());
+    autoChooser.add("Characterize: Flywheel", shooter.characterizeFlywheel());
+    autoChooser.add("Characterize: Intake Linkage", intake.characterizeLinkage());
+    autoChooser.add("Characterize: Climber", climber.characterize());
 
-    autoChooser.addRoutineConfig(
+    autoChooser.add(
         "Left Trench Simple",
-        V1_DoomSpiralAutoLeftTrenchSimple.getAutoRoutine(
-            drive,
-            choreoFollower,
-            intake,
-            shooter,
-            spindexer,
-            returnToMidChooser,
-            getAdjustmentModeSupplier()));
-    autoChooser.addRoutineConfig(
+        V1_DoomSpiralAutoTrenchSimple.getAutoRoutine(
+            drive, intake, shooter, spindexer, returnToMidChooser, false));
+    autoChooser.add(
         "Left Trench Anti Bucks",
-        V1_DoomSpiralAutoLeftTrenchAntiBucks.getAutoRoutine(
+        V1_DoomSpiralAutoTrench.getAutoRoutine(
             drive,
-            choreoFollower,
             intake,
             shooter,
             spindexer,
             returnToMidChooser,
-            getAdjustmentModeSupplier()));
-    autoChooser.addRoutineConfig(
+            getAdjustmentModeSupplier(),
+            "V1_LEFT_TRENCH_ANTI_BUCKS",
+            false));
+    autoChooser.add(
         "Right Trench Simple",
-        V1_DoomSpiralAutoRightTrenchSimple.getAutoRoutine(
-            drive,
-            choreoFollower,
-            intake,
-            shooter,
-            spindexer,
-            returnToMidChooser,
-            getAdjustmentModeSupplier()));
-    autoChooser.addRoutineConfig(
+        V1_DoomSpiralAutoTrenchSimple.getAutoRoutine(
+            drive, intake, shooter, spindexer, returnToMidChooser, true));
+    autoChooser.add(
         "Right Trench Anti Bucks",
-        V1_DoomSpiralAutoRightTrenchAntiBucks.getAutoRoutine(
+        V1_DoomSpiralAutoTrench.getAutoRoutine(
             drive,
-            choreoFollower,
             intake,
             shooter,
             spindexer,
             returnToMidChooser,
-            getAdjustmentModeSupplier()));
-    autoChooser.addRoutineConfig(
+            getAdjustmentModeSupplier(),
+            "V1_RIGHT_TRENCH_ANTI_BUCKS",
+            true));
+    autoChooser.add(
         "Depot And Back Hub",
-        V1_DoomSpiralAutoDepotAndBackHub.getAutoRoutine(
-            drive, choreoFollower, intake, shooter, spindexer));
-    autoChooser.addRoutineConfig(
-        "Climb",
-        V1_DoomSpiralAutoClimb.getAutoRoutine(
-            drive, choreoFollower, intake, shooter, spindexer, climber));
-    autoChooser.addRoutineConfig(
+        V1_DoomSpiralAutoDepotAndBackHub.getAutoRoutine(drive, intake, shooter, spindexer));
+    autoChooser.add(
+        "Climb", V1_DoomSpiralAutoClimb.getAutoRoutine(drive, intake, shooter, spindexer, climber));
+    autoChooser.add(
         "Left Trench Simple Crosses",
-        V1_DoomSpiralAutoLeftTrenchSimpleCrosses.getAutoRoutine(
+        V1_DoomSpiralAutoTrench.getAutoRoutine(
             drive,
-            choreoFollower,
             intake,
             shooter,
             spindexer,
             returnToMidChooser,
-            getAdjustmentModeSupplier()));
-    autoChooser.addRoutineConfig(
+            getAdjustmentModeSupplier(),
+            "V1_LEFT_TRENCH_SIMPLE_CROSSES",
+            false));
+    autoChooser.add(
         "Right Trench Simple Crosses",
-        V1_DoomSpiralAutoRightTrenchSimpleCrosses.getAutoRoutine(
+        V1_DoomSpiralAutoTrench.getAutoRoutine(
             drive,
-            choreoFollower,
             intake,
             shooter,
             spindexer,
             returnToMidChooser,
-            getAdjustmentModeSupplier()));
-    autoChooser.addRoutineConfig(
+            getAdjustmentModeSupplier(),
+            "V1_RIGHT_TRENCH_SIMPLE_CROSSES",
+            true));
+    autoChooser.add(
         "Left Trench Anti Bucks Crosses",
-        V1_DoomSpiralAutoLeftTrenchAntiBucksCrosses.getAutoRoutine(
+        V1_DoomSpiralAutoTrench.getAutoRoutine(
             drive,
-            choreoFollower,
             intake,
             shooter,
             spindexer,
             returnToMidChooser,
-            getAdjustmentModeSupplier()));
-    autoChooser.addRoutineConfig(
+            getAdjustmentModeSupplier(),
+            "V1_LEFT_TRENCH_ANTI_BUCKS_CROSSES",
+            false));
+    autoChooser.add(
         "Right Trench Anti Bucks Crosses",
-        V1_DoomSpiralAutoRightTrenchAntiBucksCrosses.getAutoRoutine(
+        V1_DoomSpiralAutoTrench.getAutoRoutine(
             drive,
-            choreoFollower,
             intake,
             shooter,
             spindexer,
             returnToMidChooser,
-            getAdjustmentModeSupplier()));
-
-    RobotModeTriggers.autonomous()
-        .negate()
-        .onTrue(
-            Commands.runOnce(
-                    () -> {
-                      autoChooser.setResetPose(false);
-                      V1_DoomSpiralRobotState.setAutoTrajectory();
-                    })
-                .ignoringDisable(true));
+            getAdjustmentModeSupplier(),
+            "V1_RIGHT_TRENCH_ANTI_BUCKS_CROSSES",
+            true));
   }
 
   @Override
@@ -799,10 +807,24 @@ public class V1_DoomSpiralRobotContainer implements RobotContainer {
         "Mechanism 3d",
         V1_DoomSpiralMechanism3d.getPoses(
             spindexer.getSpindexerPosition(), climber.getArmPosition(), intake));
+
+    String autoName = selectedAutoName.get();
+    boolean flipped = AllianceFlipUtil.shouldFlip();
+
+    if (!autoName.equals(lastPublishedAuto) || flipped != lastPublishedFlipped) {
+      Pose2d[] trajectory = autoTrajectories.getOrDefault(autoName, new Pose2d[0]);
+      if (flipped) {
+        trajectory = Arrays.stream(trajectory).map(AllianceFlipUtil::apply).toArray(Pose2d[]::new);
+      }
+      V1_DoomSpiralRobotState.setAutoTrajectory(trajectory);
+
+      lastPublishedAuto = autoName;
+      lastPublishedFlipped = flipped;
+    }
   }
 
   @Override
   public Command getAutonomousCommand() {
-    return autoChooser.selectedCommand();
+    return autoChooser.get();
   }
 }

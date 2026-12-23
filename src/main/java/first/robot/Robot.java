@@ -4,7 +4,6 @@
 
 package first.robot;
 
-import choreo.Choreo;
 import com.ctre.phoenix6.SignalLogger;
 import com.pathplanner.lib.pathfinding.Pathfinding;
 import edu.wpi.team190.gompeilib.GompeiLib;
@@ -20,9 +19,7 @@ import first.robot.v0_Funky.V0_FunkyRobotContainer;
 import first.robot.v1_DoomSpiral.V1_DoomSpiralRobotContainer;
 import first.robot.v2_Turnover.V2_TurnoverRobotContainer;
 import first.robot.v3_Horse.V3_HorseRobotContainer;
-import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.littletonrobotics.junction.LogFileUtil;
@@ -34,7 +31,6 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.framework.RobotBase;
-import org.wpilib.system.Filesystem;
 import org.wpilib.system.Timer;
 import org.wpilib.util.Alert;
 
@@ -87,7 +83,6 @@ public class Robot extends LoggedRobot {
     Logger.start();
     GompeiLib.init(Constants.getMode(), Constants.TUNING_MODE, Constants.LOOP_PERIOD_SECONDS);
     Pathfinding.setPathfinder(new LocalADStarAK());
-    setChoreoDirectory();
     robotContainer =
         switch (RobotConfig.ROBOT) {
           case V0_FUNKY, V0_FUNKY_SIM -> new V0_FunkyRobotContainer();
@@ -123,22 +118,6 @@ public class Robot extends LoggedRobot {
   /** Whether the robot started under 45 s ago, so the JIT may still be warming up. */
   public static boolean isJitting() {
     return Timer.getTimestamp() - startupTimestamp <= 45.0;
-  }
-
-  /**
-   * Points Choreo at this robot's trajectories, in {@code deploy/<robot>/choreo}. ChoreoLib only
-   * reads {@code deploy/choreo}, and its setter is package-private.
-   */
-  private static void setChoreoDirectory() {
-    File directory =
-        new File(Filesystem.getDeployDirectory(), RobotConfig.ROBOT.deployDirectory() + "/choreo");
-    try {
-      Method setChoreoDir = Choreo.class.getDeclaredMethod("setChoreoDir", File.class);
-      setChoreoDir.setAccessible(true);
-      setChoreoDir.invoke(null, directory);
-    } catch (ReflectiveOperationException e) {
-      throw new RuntimeException("Failed to set the Choreo directory", e);
-    }
   }
 
   @Override
