@@ -3,11 +3,12 @@ package edu.wpi.team190.gompeilib.io.camera.monocular.limelight;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.limelightvision.Limelight;
+import com.limelightvision.LimelightResults;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.DetectionObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FiducialObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FrameObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraObservations;
-import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraTelemetry.MonocularCameraStatus;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PipelineType;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PoseObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PoseSolver;
@@ -21,25 +22,24 @@ import org.wpilib.math.geometry.Transform3d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.geometry.Translation3d;
 
-public class LimelightFrameDecoderTest {
+public class LimelightObservationsTest {
   private static final double[][] CORNERS = {{10, 20}, {30, 20}, {30, 40}, {10, 40}};
 
   private static byte[] pack(Map<String, Object> frame) throws Exception {
     return new ObjectMapper(new MessagePackFactory()).writeValueAsBytes(frame);
   }
 
-  private static MonocularCameraStatus raw(double receiveSeconds, byte[]... frames) {
-    MonocularCameraStatus raw = new MonocularCameraStatus();
-    raw.frames = frames;
-    raw.receiveTimestamps = new double[frames.length];
-    java.util.Arrays.fill(raw.receiveTimestamps, receiveSeconds);
-    raw.pipelineIndices = new int[frames.length];
-    java.util.Arrays.fill(raw.pipelineIndices, -1);
-    return raw;
+  /** Frames as LimelightLib hands them over, received at the given time */
+  private static LimelightResults[] received(double receiveSeconds, byte[]... frames) {
+    LimelightResults[] results = new LimelightResults[frames.length];
+    for (int i = 0; i < frames.length; i++) {
+      results[i] = Limelight.decode(frames[i], (long) (receiveSeconds * 1e9));
+    }
+    return results;
   }
 
-  private static MonocularCameraObservations decode(MonocularCameraStatus raw) {
-    return new LimelightFrameDecoder().decode(raw, Pose3d.ZERO, List.of());
+  private static MonocularCameraObservations observe(LimelightResults... results) {
+    return LimelightObservations.of(results, Pose3d.ZERO);
   }
 
   private static byte[] fiducialFrame() throws Exception {
@@ -77,12 +77,13 @@ public class LimelightFrameDecoderTest {
   }
 
   @Test
-  public void testFiducialFrameDecodes() throws Exception {
-    MonocularCameraObservations observations = decode(raw(20.0, fiducialFrame()));
+  public void testFiducialFrameConverts() throws Exception {
+    MonocularCameraObservations observations = observe(received(20.0, fiducialFrame()));
 
     assertEquals(1, observations.frames().length);
     FrameObservation frame = observations.frames()[0];
     assertEquals(12, frame.frameIndex());
+    assertEquals(Pose3d.ZERO, frame.robotToCamera());
     // Received at 20 s, captured 25 ms earlier
     assertEquals(19.975, frame.timestampSeconds(), 1e-9);
     assertEquals(0.025, frame.latencySeconds(), 1e-9);
@@ -105,8 +106,8 @@ public class LimelightFrameDecoderTest {
   }
 
   @Test
-  public void testBothMegaTagPosesDecode() throws Exception {
-    MonocularCameraObservations observations = decode(raw(20.0, fiducialFrame()));
+  public void testBothMegaTagPosesConvert() throws Exception {
+    MonocularCameraObservations observations = observe(received(20.0, fiducialFrame()));
 
     assertEquals(2, observations.poses().length);
     PoseObservation mt1 = observations.poses()[0];
@@ -127,7 +128,7 @@ public class LimelightFrameDecoderTest {
   }
 
   @Test
-  public void testDetectorFrameDecodes() throws Exception {
+  public void testDetectorFrameConverts() throws Exception {
     byte[] frame =
         pack(
             Map.of(
@@ -155,7 +156,7 @@ public class LimelightFrameDecoderTest {
                             "pts",
                             CORNERS))));
 
-    MonocularCameraObservations observations = decode(raw(20.0, frame));
+    MonocularCameraObservations observations = observe(received(20.0, frame));
 
     assertEquals(PipelineType.OBJECT_DETECTION, observations.frames()[0].pipelineType());
     assertFalse(observations.frames()[0].pipelineOverrideActive());
@@ -172,14 +173,24 @@ public class LimelightFrameDecoderTest {
   }
 
   @Test
-  public void testFramesDecodeInOrderAndBadFramesAreSkipped() throws Exception {
+  public void testFramesConvertInOrderAndBadFramesAreSkipped() throws Exception {
     byte[] first = pack(Map.of("v", 1, "fidx", 1, "pID", 0));
     byte[] second = pack(Map.of("v", 1, "fidx", 2, "pID", 0));
     MonocularCameraObservations observations =
-        decode(raw(20.0, first, new byte[] {(byte) 0xc1}, second));
+        observe(received(20.0, first, new byte[] {(byte) 0xc1}, second));
     assertEquals(2, observations.frames().length);
     assertEquals(1, observations.frames()[0].frameIndex());
     assertEquals(2, observations.frames()[1].frameIndex());
+  }
+
+  @Test
+  public void testNoFramesObserveNothing() {
+    MonocularCameraObservations observations = observe();
+    assertEquals(0, observations.frames().length);
+    assertEquals(0, observations.fiducials().length);
+    assertEquals(0, observations.poses().length);
+    assertEquals(0, observations.detections().length);
+    assertEquals(0, observations.detectionClassNames().length);
   }
 
   @Test
@@ -214,7 +225,7 @@ public class LimelightFrameDecoderTest {
 
   @Test
   public void testSingleTagPoseCarriesItsTagsAmbiguity() throws Exception {
-    PoseObservation[] poses = decode(raw(20.0, singleTagFrame(1, true))).poses();
+    PoseObservation[] poses = observe(received(20.0, singleTagFrame(1, true))).poses();
     assertEquals(1, poses.length, "no heading-constrained pose was sent");
     assertEquals(PoseSolver.SINGLE_TAG, poses[0].solver());
     assertEquals(0.3, poses[0].ambiguity());
@@ -223,12 +234,12 @@ public class LimelightFrameDecoderTest {
 
   @Test
   public void testSingleTagPoseWithoutItsTagHasNoAmbiguity() throws Exception {
-    PoseObservation[] poses = decode(raw(20.0, singleTagFrame(1, false))).poses();
+    PoseObservation[] poses = observe(received(20.0, singleTagFrame(1, false))).poses();
     assertEquals(0.0, poses[0].ambiguity());
   }
 
   @Test
   public void testPoseFromNoTagsIsDropped() throws Exception {
-    assertEquals(0, decode(raw(20.0, singleTagFrame(0, false))).poses().length);
+    assertEquals(0, observe(received(20.0, singleTagFrame(0, false))).poses().length);
   }
 }

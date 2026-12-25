@@ -38,9 +38,9 @@ import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 
 /**
- * One camera: reads and logs its IO, decodes its frames into observations, and switches its
- * pipelines. Frames are decoded after logging, from the logged raw frames, so log replay decodes
- * them again with current code.
+ * One camera: reads and logs its IO, filters and corrects its observations, and switches its
+ * pipelines. Observations are filtered after logging, so log replay filters them again with current
+ * code.
  *
  * <p>Observations only ever come from the pipeline last selected. While a switch is in flight, the
  * camera keeps sending frames from the old pipeline; those are dropped, so fiducial frames never
@@ -165,9 +165,9 @@ public class MonocularCamera {
   }
 
   /**
-   * Reads the camera, logs it under {@code prefix}, and decodes its frames. Connection and raw
-   * frames log at the root, and each telemetry group logs under its name, e.g. {@code
-   * Vision/Front/Intrinsics}. Observations log as outputs under {@code Observations}.
+   * Reads the camera, logs it under {@code prefix}, and filters its observations. Status logs at
+   * the root, and each other telemetry group logs under its name, e.g. {@code
+   * Vision/Front/Intrinsics}. Filtered observations log as outputs under {@code Observations}.
    *
    * @param prefix the log prefix, e.g. {@code "Vision/FrontLeft"}
    */
@@ -178,6 +178,7 @@ public class MonocularCamera {
 
     io.updateInputs(telemetry);
     Logger.processInputs(prefix, telemetry.status);
+    Logger.processInputs(prefix + "/Frames", telemetry.frames);
     Logger.processInputs(prefix + "/Pipeline", telemetry.pipeline);
     Logger.processInputs(prefix + "/Timing", telemetry.timing);
     Logger.processInputs(prefix + "/Identity", telemetry.identity);
@@ -185,11 +186,9 @@ public class MonocularCamera {
     Logger.processInputs(prefix + "/IMU", telemetry.imu);
     Logger.processInputs(prefix + "/Rewind", telemetry.rewind);
 
-    MonocularCameraObservations decoded =
-        io.decoder().decode(telemetry.status, mount.nominal(), pipelines);
     observations =
         resolve(
-            fromPipeline(decoded, activePipeline),
+            fromPipeline(telemetry.frames.get(), activePipeline),
             mount.nominal(),
             timestamp -> cameraPoses.getSample(timestamp).orElse(robotToCamera));
     if (observations.frames().length > 0) {
@@ -254,43 +253,43 @@ public class MonocularCamera {
   /**
    * Keeps only the observations from frames the given pipeline produced.
    *
-   * @param decoded every decoded observation
+   * @param observed every observation
    * @param pipeline the selected pipeline
    * @return the observations from that pipeline's frames
    */
   static MonocularCameraObservations fromPipeline(
-      MonocularCameraObservations decoded, CameraPipeline pipeline) {
+      MonocularCameraObservations observed, CameraPipeline pipeline) {
     boolean deployed = pipeline instanceof CameraPipeline.Deployed;
     Set<Long> kept = new HashSet<>();
     List<FrameObservation> frames = new ArrayList<>();
-    for (FrameObservation frame : decoded.frames()) {
+    for (FrameObservation frame : observed.frames()) {
       if (frame.pipelineIndex() == pipeline.index() && frame.pipelineOverrideActive() == deployed) {
         kept.add(frame.frameIndex());
         frames.add(frame);
       }
     }
-    if (frames.size() == decoded.frames().length) {
-      return decoded;
+    if (frames.size() == observed.frames().length) {
+      return observed;
     }
 
     List<FiducialObservation> fiducials = new ArrayList<>();
-    for (FiducialObservation fiducial : decoded.fiducials()) {
+    for (FiducialObservation fiducial : observed.fiducials()) {
       if (kept.contains(fiducial.frameIndex())) {
         fiducials.add(fiducial);
       }
     }
     List<PoseObservation> poses = new ArrayList<>();
-    for (PoseObservation pose : decoded.poses()) {
+    for (PoseObservation pose : observed.poses()) {
       if (kept.contains(pose.frameIndex())) {
         poses.add(pose);
       }
     }
     List<DetectionObservation> detections = new ArrayList<>();
     List<String> classNames = new ArrayList<>();
-    for (int i = 0; i < decoded.detections().length; i++) {
-      if (kept.contains(decoded.detections()[i].frameIndex())) {
-        detections.add(decoded.detections()[i]);
-        classNames.add(decoded.detectionClassNames()[i]);
+    for (int i = 0; i < observed.detections().length; i++) {
+      if (kept.contains(observed.detections()[i].frameIndex())) {
+        detections.add(observed.detections()[i]);
+        classNames.add(observed.detectionClassNames()[i]);
       }
     }
     return new MonocularCameraObservations(

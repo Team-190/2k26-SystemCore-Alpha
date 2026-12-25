@@ -2,51 +2,47 @@ package edu.wpi.team190.gompeilib.io.camera.monocular.limelight;
 
 import com.limelightvision.DetectorTarget;
 import com.limelightvision.FiducialTarget;
-import com.limelightvision.Limelight;
 import com.limelightvision.LimelightResults;
-import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraPipeline;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.DetectionObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FiducialObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FrameObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraObservations;
-import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraTelemetry.MonocularCameraStatus;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PoseObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PoseSolver;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.TargetCorners;
-import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.FrameDecoder;
 import java.util.ArrayList;
 import java.util.List;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Transform3d;
 
 /**
- * Decodes Limelight's msgpack result frames. Each frame carries its own pipeline index and type, so
- * the camera's pipeline list isn't needed. Limelight solves the robot pose itself, using the camera
- * pose set on it, so the robot-to-camera pose isn't needed either.
+ * Converts Limelight's typed results into observations. Limelight solves the robot pose itself,
+ * using the camera pose set on it.
  */
-public final class LimelightFrameDecoder implements FrameDecoder {
-  /** WPILib 2027 NetworkTables timestamps are nanoseconds */
-  static final double NT_TICKS_PER_SECOND = 1e9;
-
+final class LimelightObservations {
   /** Indices into Limelight's reported standard deviations [x, y, z, roll, pitch, yaw] */
   private static final int STD_DEV_X = 0;
 
   private static final int STD_DEV_Y = 1;
   private static final int STD_DEV_YAW = 5;
 
-  @Override
-  public MonocularCameraObservations decode(
-      MonocularCameraStatus status, Pose3d robotToCamera, List<CameraPipeline> pipelines) {
+  private LimelightObservations() {}
+
+  /**
+   * Converts frames of results. Frames LimelightLib couldn't read are skipped.
+   *
+   * @param queued the frames, oldest first
+   * @param robotToCamera the camera pose the Limelight was told, in robot space
+   * @return everything observed in the frames, oldest first
+   */
+  static MonocularCameraObservations of(LimelightResults[] queued, Pose3d robotToCamera) {
     List<FrameObservation> frames = new ArrayList<>();
     List<FiducialObservation> fiducials = new ArrayList<>();
     List<PoseObservation> poses = new ArrayList<>();
     List<DetectionObservation> detections = new ArrayList<>();
     List<String> classNames = new ArrayList<>();
 
-    for (int i = 0; i < status.frames.length; i++) {
-      LimelightResults results =
-          Limelight.decode(
-              status.frames[i], (long) (status.receiveTimestamps[i] * NT_TICKS_PER_SECOND));
+    for (LimelightResults results : queued) {
       if (!results.error.isEmpty()) {
         continue;
       }

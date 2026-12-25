@@ -23,10 +23,7 @@ import org.wpilib.units.measure.Time;
  * report stay at their defaults.
  */
 public class MonocularCameraTelemetry {
-  /**
-   * Always logged: connection, the latest frame, and every frame received since the last cycle,
-   * undecoded, so log replay can decode them again with newer code.
-   */
+  /** Connection and the latest frame. */
   @AutoLog
   public static class MonocularCameraStatus {
     /** Whether the camera is connected and producing frames. */
@@ -42,18 +39,48 @@ public class MonocularCameraTelemetry {
 
     /** Capture timestamp of the latest frame, on the robot's clock. */
     public Time frameTimestamp = Seconds.of(0.0);
+  }
 
-    /** Each frame received since the last cycle, in the device's own encoding. */
-    public byte[][] frames = new byte[][] {};
+  /** Everything observed in the frames received since the last cycle, oldest first. */
+  @AutoLog
+  public static class MonocularCameraFrames {
+    /** Every frame. */
+    public FrameObservation[] frames = new FrameObservation[] {};
 
-    /** When each frame arrived, on the robot's clock, in seconds. */
-    public double[] receiveTimestamps = new double[] {};
+    /** Fiducials, across every frame. */
+    public FiducialObservation[] fiducials = new FiducialObservation[] {};
+
+    /** Robot poses, solved against the camera pose the device was told. */
+    public PoseObservation[] poses = new PoseObservation[] {};
+
+    /** Detected objects, across every frame. */
+    public DetectionObservation[] detections = new DetectionObservation[] {};
+
+    /** Class name of each detection, by index into {@link #detections}. */
+    public String[] detectionClassNames = new String[] {};
 
     /**
-     * The pipeline each frame came from, for devices whose frames don't say; -1 where the frame
-     * says itself.
+     * Replaces everything held with new observations.
+     *
+     * @param observations the observations
      */
-    public int[] pipelineIndices = new int[] {};
+    public void set(MonocularCameraObservations observations) {
+      frames = observations.frames();
+      fiducials = observations.fiducials();
+      poses = observations.poses();
+      detections = observations.detections();
+      detectionClassNames = observations.detectionClassNames();
+    }
+
+    /**
+     * Gets everything held.
+     *
+     * @return the observations
+     */
+    public MonocularCameraObservations get() {
+      return new MonocularCameraObservations(
+          frames, fiducials, poses, detections, detectionClassNames);
+    }
   }
 
   /** What the camera is running. */
@@ -224,8 +251,11 @@ public class MonocularCameraTelemetry {
     public Time latencyPenalty = Milliseconds.of(0.0);
   }
 
-  /** Always logged: connection, the latest frame, and the raw frames. */
+  /** Connection and the latest frame. */
   public final MonocularCameraStatusAutoLogged status = new MonocularCameraStatusAutoLogged();
+
+  /** Everything observed since the last cycle. */
+  public final MonocularCameraFramesAutoLogged frames = new MonocularCameraFramesAutoLogged();
 
   /** What the camera is running. */
   public final MonocularCameraPipelineAutoLogged pipeline = new MonocularCameraPipelineAutoLogged();

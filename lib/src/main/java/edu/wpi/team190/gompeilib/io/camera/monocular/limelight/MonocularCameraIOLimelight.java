@@ -27,7 +27,6 @@ import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraStatu
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraTelemetry;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraTimingAutoLogged;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.OpenCVDistortion;
-import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.FrameDecoder;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraCapabilities;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraIO;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraIOFactory;
@@ -37,7 +36,6 @@ import edu.wpi.team190.gompeilib.logging.Trace;
 import java.util.HashMap;
 import java.util.Map;
 import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.networktables.TimestampedRaw;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 
@@ -49,9 +47,6 @@ import org.wpilib.units.measure.AngularVelocity;
  * for, such as LEDs or rewind. Deploys {@link CameraPipeline.Deployed} pipelines from the robot.
  */
 public class MonocularCameraIOLimelight implements MonocularCameraIO {
-  /** Decodes Limelight frames, live and in log replay. */
-  public static final FrameDecoder DECODER = new LimelightFrameDecoder();
-
   /**
    * Builds Limelight cameras of one model.
    *
@@ -70,11 +65,12 @@ public class MonocularCameraIOLimelight implements MonocularCameraIO {
    * @return the factory
    */
   public static MonocularCameraIOFactory replayFactory(LimelightModel model) {
-    return MonocularCameraIO.replayFactory(DECODER, capabilitiesOf(model));
+    return MonocularCameraIO.replayFactory(capabilitiesOf(model));
   }
 
   protected final Limelight limelight;
   protected final LimelightModel model;
+  private final Pose3d nominalPose;
   private final Map<String, PipelineConfiguration> configurations = new HashMap<>();
 
   /**
@@ -99,16 +95,12 @@ public class MonocularCameraIOLimelight implements MonocularCameraIO {
       MonocularCameraConfig config, LimelightModel model, Limelight limelight) {
     this.limelight = limelight;
     this.model = model;
+    this.nominalPose = config.mount.nominal();
   }
 
   @Override
   public boolean isConnected() {
     return limelight.isConnected();
-  }
-
-  @Override
-  public FrameDecoder decoder() {
-    return DECODER;
   }
 
   @Override
@@ -123,6 +115,8 @@ public class MonocularCameraIOLimelight implements MonocularCameraIO {
   @Override
   @Trace
   public void updateInputs(MonocularCameraTelemetry telemetry) {
+    // Queue first: it leaves the newest frame cached, so getLatestResults doesn't decode it again
+    telemetry.frames.set(LimelightObservations.of(limelight.readResultsQueue(), nominalPose));
     LimelightResults results = limelight.getLatestResults();
     updateStatus(results, telemetry.status);
     updatePipeline(results, telemetry.pipeline);
@@ -144,17 +138,6 @@ public class MonocularCameraIOLimelight implements MonocularCameraIO {
             : Seconds.of(
                 results.receiveTimestampSeconds
                     - (results.captureLatencyMillis + results.targetingLatencyMillis) / 1e3);
-
-    TimestampedRaw[] queued = limelight.readRawFrameQueue();
-    status.frames = new byte[queued.length][];
-    status.receiveTimestamps = new double[queued.length];
-    status.pipelineIndices = new int[queued.length];
-    for (int i = 0; i < queued.length; i++) {
-      status.frames[i] = queued[i].value;
-      status.receiveTimestamps[i] = queued[i].timestamp / LimelightFrameDecoder.NT_TICKS_PER_SECOND;
-      // Limelight frames carry their own pipeline index
-      status.pipelineIndices[i] = -1;
-    }
   }
 
   private static void updatePipeline(

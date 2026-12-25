@@ -95,7 +95,8 @@ public class MonocularCameraIOLimelightSimTest extends GompeiLibTestBase {
     assertEquals(3.0, tag.distanceMeters(), 0.05);
     // Not checked: the direction of cameraToTag. LimelightLib's simulator publishes camera-space
     // poses in WPILib axes, while Limelight documents hardware as X right, Y down, Z out of the
-    // lens, which the decoder follows. Only hardware can say which the 2027 firmware sends.
+    // lens, which LimelightConversions follows. Only hardware can say which the 2027 firmware
+    // sends.
     assertEquals(3.0, tag.cameraToTag().getTranslation().getNorm(), 0.05);
 
     PoseObservation pose = singleCameraSolve(observations);

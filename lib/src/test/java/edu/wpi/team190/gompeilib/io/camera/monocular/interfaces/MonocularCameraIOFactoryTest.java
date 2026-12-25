@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraMount;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraPipeline;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.MonocularCameraConfig;
-import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraObservations;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PipelineType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -24,9 +23,7 @@ public class MonocularCameraIOFactoryTest {
     MonocularCameraIOFactory factory =
         c -> {
           received[0] = c;
-          return MonocularCameraIO.replay(
-              (status, pose, pipelines) -> MonocularCameraObservations.EMPTY,
-              MonocularCameraCapabilities.NONE);
+          return MonocularCameraIO.replay(MonocularCameraCapabilities.NONE);
         };
 
     assertNotNull(factory.create(config));

@@ -15,6 +15,7 @@ import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraMount;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraPipeline;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.MonocularCameraConfig;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.CameraMatrix;
+import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FrameObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.InternalIMUMode;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraTelemetry;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.OpenCVDistortion;
@@ -24,13 +25,17 @@ import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraI
 import edu.wpi.team190.gompeilib.io.camera.monocular.outputs.CameraLEDMode;
 import edu.wpi.team190.gompeilib.io.camera.monocular.outputs.MonocularCameraRequest;
 import edu.wpi.team190.gompeilib.io.camera.monocular.outputs.TagDownscale;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.msgpack.jackson.dataformat.MessagePackFactory;
 import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation3d;
 import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.networktables.TimestampedRaw;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.PubSubOption;
+import org.wpilib.networktables.RawPublisher;
 
 public class MonocularCameraIOLimelightTest {
   private static final MonocularCameraConfig CONFIG =
@@ -111,8 +116,53 @@ public class MonocularCameraIOLimelightTest {
     when(limelight.isConnected()).thenReturn(true);
     when(limelight.getName()).thenReturn("limelight-front");
     when(limelight.getProtocolVersion()).thenReturn(7);
-    when(limelight.readRawFrameQueue()).thenReturn(new TimestampedRaw[] {});
+    when(limelight.readResultsQueue()).thenReturn(new LimelightResults[] {results});
     return limelight;
+  }
+
+  @Test
+  public void testEveryQueuedFrameIsObservedOnceInOrder() throws Exception {
+    Pose3d mounted = new Pose3d(0.1, 0, 0.4, Rotation3d.ZERO);
+    String name = "limelight-queue";
+    MonocularCameraConfig config =
+        CONFIG.toBuilder().withName(name).withMount(new CameraMount.Fixed(mounted)).build();
+    ObjectMapper mapper = new ObjectMapper(new MessagePackFactory());
+    try (Limelight limelight = new Limelight(name);
+        RawPublisher camera =
+            NetworkTableInstance.getDefault()
+                .getTable(name)
+                .getRawTopic("results_msgpack")
+                .publish("msgpack", PubSubOption.SEND_ALL)) {
+      MonocularCameraIOLimelight io =
+          new MonocularCameraIOLimelight(config, LimelightModel.LIMELIGHT_4, limelight);
+      MonocularCameraTelemetry telemetry = new MonocularCameraTelemetry();
+      for (int i = 1; i <= 3; i++) {
+        camera.set(mapper.writeValueAsBytes(Map.of("v", 1, "fidx", i, "pID", 0)));
+      }
+
+      io.updateInputs(telemetry);
+      assertArrayEquals(
+          new long[] {1, 2, 3},
+          Arrays.stream(telemetry.frames.frames).mapToLong(FrameObservation::frameIndex).toArray());
+      assertEquals(mounted, telemetry.frames.frames[0].robotToCamera());
+      assertEquals(3, telemetry.status.frameIndex, "status follows the newest frame");
+
+      io.updateInputs(telemetry);
+      assertEquals(0, telemetry.frames.frames.length, "an empty queue clears the last frames");
+      assertEquals(3, telemetry.status.frameIndex);
+    }
+  }
+
+  @Test
+  public void testQueueIsReadBeforeTheLatestResults() throws Exception {
+    // LimelightLib caches the newest queued frame; the other order would decode it twice
+    Limelight limelight = limelightReturning(fullFrame());
+    new MonocularCameraIOLimelight(CONFIG, LimelightModel.LIMELIGHT_4, limelight)
+        .updateInputs(new MonocularCameraTelemetry());
+    org.mockito.InOrder order = inOrder(limelight);
+    order.verify(limelight).readResultsQueue();
+    order.verify(limelight).getLatestResults();
+    verify(limelight, never()).readRawFrameQueue();
   }
 
   @Test
@@ -368,6 +418,5 @@ public class MonocularCameraIOLimelightTest {
         MonocularCameraIOLimelight.factory(LimelightModel.SYSTEMCORE_USB).create(CONFIG);
     assertInstanceOf(MonocularCameraIOLimelight.class, io);
     assertFalse(io.capabilities().internalIMU(), "built as a SystemCore USB camera");
-    assertSame(MonocularCameraIOLimelight.DECODER, io.decoder());
   }
 }
