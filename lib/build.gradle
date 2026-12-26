@@ -70,9 +70,10 @@ repositories {
     maven {
         url = uri("https://3015rangerrobotics.github.io/pathplannerlib/repo")
     }
-    maven {
-        url = uri("https://limelightvision.github.io/limelightlib-public/maven/")
-    }
+    // Limelightlib has been baked into wpilib for the time being
+    // maven {
+    //     url = uri("https://limelightvision.github.io/limelightlib-public/maven/")
+    // }
 }
 
 apply from: "gradle/native-utils.gradle"
@@ -92,7 +93,7 @@ dependencies {
     compileOnly libs.phoenix6
 
     // Limelight
-    compileOnly libs.limelight
+    // compileOnly libs.limelight
 
     // Choreo: optional; robots that follow Choreo trajectories bring it with its vendordep
     compileOnly libs.choreo
@@ -114,7 +115,7 @@ dependencies {
     testImplementation libs.bundles.aspectj
     testImplementation libs.bundles.advantagekit
     testImplementation libs.phoenix6
-    testImplementation libs.limelight
+    // testImplementation libs.limelight
     testImplementation libs.pathplanner
     testImplementation libs.choreo
     testImplementation "org.ejml:ejml-simple:0.44.0"
