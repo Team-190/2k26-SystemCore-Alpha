@@ -323,6 +323,9 @@ public class V3_HorseRobotContainer implements RobotContainer {
         "Characterize: Drive",
         SwerveDriveCommands.feedforwardCharacterization(
             drive, V3_HorseConstants.DRIVE_CHARACTERIZATION));
+    autoChooser.add(
+        "Characterize: Wheel Radius",
+        SwerveDriveCommands.wheelRadiusCharacterization(drive, V3_HorseConstants.DRIVE_CONSTANTS));
     autoChooser.add("Characterize: Hood", shooter.characterizeHood());
     autoChooser.add("Characterize: Flywheel (Torque)", shooter.characterizeFlywheel());
     autoChooser.add("Characterize: Flywheel (Voltage)", shooter.characterizeFlywheelVoltage());
