@@ -8,7 +8,6 @@ import edu.wpi.team190.gompeilib.characterization.FeedforwardFit.Sample;
 import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,7 @@ public class FeedforwardFitTest {
       double kV,
       double kA,
       double kG,
-      Optional<GravityType> gravity,
+      GravityType gravity,
       double noise,
       double backEmfPerVelocity) {
     Random random = new Random(190);
@@ -33,7 +32,11 @@ public class FeedforwardFitTest {
       double acceleration = 6 * Math.cos(i * 0.91);
       double position = 1.2 * Math.sin(i * 0.13);
       double load =
-          gravity.map(type -> type == GravityType.COSINE ? Math.cos(position) : 1.0).orElse(0.0);
+          switch (gravity) {
+            case NONE -> 0.0;
+            case CONSTANT -> 1.0;
+            case COSINE -> Math.cos(position);
+          };
       double effort =
           kS * Math.signum(velocity)
               + kV * velocity
@@ -50,13 +53,13 @@ public class FeedforwardFitTest {
   public void testRecoversAPlantWithoutGravity() {
     Result result =
         FeedforwardFit.fit(
-            samples(200, 0.3, 0.2, 0.05, 0, Optional.empty(), 0, 0.1), Optional.empty());
+            samples(200, 0.3, 0.2, 0.05, 0, GravityType.NONE, 0, 0.1), GravityType.NONE);
 
     assertEquals(0.3, result.kS().value(), EPSILON);
     assertEquals(0.2, result.kV().value(), EPSILON);
     assertEquals(0.05, result.kA().value(), EPSILON);
     assertEquals(Coefficient.NONE, result.kG());
-    assertEquals(Optional.empty(), result.gravity());
+    assertEquals(GravityType.NONE, result.gravity());
     assertEquals(1.0, result.rSquared(), EPSILON);
     assertEquals(0.0, result.rmse(), 1e-9);
     assertEquals(200, result.samples());
@@ -65,13 +68,13 @@ public class FeedforwardFitTest {
 
   @Test
   public void testRecoversConstantAndCosineGravity() {
-    Optional<GravityType> constant = Optional.of(GravityType.CONSTANT);
+    GravityType constant = GravityType.CONSTANT;
     Result elevator =
         FeedforwardFit.fit(samples(200, 0.3, 0.2, 0.05, 0.8, constant, 0, 0.1), constant);
     assertEquals(0.8, elevator.kG().value(), EPSILON);
     assertEquals(0.3, elevator.kS().value(), EPSILON);
 
-    Optional<GravityType> cosine = Optional.of(GravityType.COSINE);
+    GravityType cosine = GravityType.COSINE;
     Result arm = FeedforwardFit.fit(samples(200, 0.3, 0.2, 0.05, 0.8, cosine, 0, 0.1), cosine);
     assertEquals(0.8, arm.kG().value(), EPSILON);
     assertEquals(cosine, arm.gravity());
@@ -81,7 +84,7 @@ public class FeedforwardFitTest {
   public void testNoisyEffortGivesErrorBars() {
     Result result =
         FeedforwardFit.fit(
-            samples(500, 0.3, 0.2, 0.05, 0, Optional.empty(), 0.02, 0.1), Optional.empty());
+            samples(500, 0.3, 0.2, 0.05, 0, GravityType.NONE, 0.02, 0.1), GravityType.NONE);
 
     assertEquals(0.3, result.kS().value(), 0.01);
     assertEquals(0.2, result.kV().value(), 0.005);
@@ -94,28 +97,28 @@ public class FeedforwardFitTest {
   @Test
   public void testDropsSamplesAtRest() {
     List<Sample> samples =
-        new ArrayList<>(samples(30, 0.3, 0.2, 0.05, 0, Optional.empty(), 0, 0.1));
+        new ArrayList<>(samples(30, 0.3, 0.2, 0.05, 0, GravityType.NONE, 0, 0.1));
     for (int i = 0; i < 50; i++) {
       samples.add(new Sample(5.0, 0, FeedforwardFit.MIN_VELOCITY / 2, 0, 0));
     }
 
-    Result result = FeedforwardFit.fit(samples, Optional.empty());
+    Result result = FeedforwardFit.fit(samples, GravityType.NONE);
     assertEquals(30, result.samples());
     assertEquals(0.3, result.kS().value(), EPSILON);
   }
 
   @Test
   public void shouldRejectTooFewMovingSamples() {
-    List<Sample> samples = samples(19, 0.3, 0.2, 0.05, 0, Optional.empty(), 0, 0.1);
+    List<Sample> samples = samples(19, 0.3, 0.2, 0.05, 0, GravityType.NONE, 0, 0.1);
     IllegalArgumentException error =
         assertThrows(
-            IllegalArgumentException.class, () -> FeedforwardFit.fit(samples, Optional.empty()));
+            IllegalArgumentException.class, () -> FeedforwardFit.fit(samples, GravityType.NONE));
     assertEquals(
         "Need at least 20 moving samples to fit, got 19: did the mechanism move?",
         error.getMessage());
     assertThrows(
         NullPointerException.class,
-        () -> FeedforwardFit.fit(samples(30, 0.3, 0.2, 0.05, 0, Optional.empty(), 0, 0), null));
+        () -> FeedforwardFit.fit(samples(30, 0.3, 0.2, 0.05, 0, GravityType.NONE, 0, 0), null));
   }
 
   @Test
@@ -127,7 +130,7 @@ public class FeedforwardFitTest {
       steady.add(new Sample(0.3 * Math.signum(velocity) + 0.2 * velocity, 0, velocity, 0, 0));
     }
     assertThrows(
-        IllegalArgumentException.class, () -> FeedforwardFit.fit(steady, Optional.empty()));
+        IllegalArgumentException.class, () -> FeedforwardFit.fit(steady, GravityType.NONE));
 
     // Acceleration always equal to velocity: kV and kA are the same term
     List<Sample> tied = new ArrayList<>();
@@ -137,7 +140,7 @@ public class FeedforwardFitTest {
     }
     IllegalArgumentException error =
         assertThrows(
-            IllegalArgumentException.class, () -> FeedforwardFit.fit(tied, Optional.empty()));
+            IllegalArgumentException.class, () -> FeedforwardFit.fit(tied, GravityType.NONE));
     assertTrue(error.getMessage().startsWith("The samples can't tell the terms apart"));
   }
 
@@ -149,7 +152,7 @@ public class FeedforwardFitTest {
       double velocity = 2 * Math.sin(i * 0.37) + (i % 2 == 0 ? 0.6 : -0.6);
       samples.add(new Sample(1.0, 0, velocity, Math.cos(i * 0.91), Double.NaN));
     }
-    Result result = FeedforwardFit.fit(samples, Optional.of(GravityType.CONSTANT));
+    Result result = FeedforwardFit.fit(samples, GravityType.CONSTANT);
     assertEquals(1.0, result.rSquared());
     assertEquals(1.0, result.kG().value(), EPSILON);
     assertTrue(result.motorModelKV().isEmpty());
@@ -172,7 +175,7 @@ public class FeedforwardFitTest {
               acceleration,
               i < 50 ? 0.2 * velocity : Double.NaN));
     }
-    Result result = FeedforwardFit.fit(samples, Optional.empty());
+    Result result = FeedforwardFit.fit(samples, GravityType.NONE);
     assertEquals(0.5, result.kS().value(), 1e-6);
     assertEquals(0.3, result.kV().value(), 1e-6);
     assertEquals(0.1, result.kA().value(), 1e-6);
@@ -191,7 +194,7 @@ public class FeedforwardFitTest {
       Coefficient kV,
       Coefficient kA,
       Coefficient kG,
-      Optional<GravityType> gravity,
+      GravityType gravity,
       OptionalDouble motorModelKV) {
     return new Result(kS, kV, kA, kG, gravity, 0.99, 0.1, 100, motorModelKV);
   }
@@ -205,7 +208,7 @@ public class FeedforwardFitTest {
             new Coefficient(0.2, 0.1),
             good,
             new Coefficient(-1.0, 0.5),
-            Optional.of(GravityType.COSINE),
+            GravityType.COSINE,
             OptionalDouble.empty());
 
     assertEquals(
@@ -217,7 +220,7 @@ public class FeedforwardFitTest {
         result.warnings(true));
 
     Result clean =
-        result(good, good, good, new Coefficient(-1, 1), Optional.empty(), OptionalDouble.empty());
+        result(good, good, good, new Coefficient(-1, 1), GravityType.NONE, OptionalDouble.empty());
     assertTrue(clean.warnings(true).isEmpty());
   }
 
@@ -230,7 +233,7 @@ public class FeedforwardFitTest {
             new Coefficient(4.0, 0.01),
             good,
             Coefficient.NONE,
-            Optional.empty(),
+            GravityType.NONE,
             OptionalDouble.of(1.0));
     assertEquals(
         List.of(
@@ -245,7 +248,7 @@ public class FeedforwardFitTest {
             new Coefficient(0.25, 0.001),
             good,
             Coefficient.NONE,
-            Optional.empty(),
+            GravityType.NONE,
             OptionalDouble.of(1.0));
     assertEquals(1, low.warnings(true).size());
 
@@ -255,7 +258,7 @@ public class FeedforwardFitTest {
             new Coefficient(1.5, 0.01),
             good,
             Coefficient.NONE,
-            Optional.empty(),
+            GravityType.NONE,
             OptionalDouble.of(1.0));
     assertTrue(close.warnings(true).isEmpty());
   }

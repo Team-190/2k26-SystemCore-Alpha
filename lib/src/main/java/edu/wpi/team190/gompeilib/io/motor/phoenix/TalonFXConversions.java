@@ -10,6 +10,7 @@ import com.ctre.phoenix6.configs.Slot1Configs;
 import com.ctre.phoenix6.configs.Slot2Configs;
 import com.ctre.phoenix6.configs.SlotConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.configs.TorqueCurrentConfigs;
 import com.ctre.phoenix6.controls.*;
 import com.ctre.phoenix6.signals.AppliedRotorPolarityValue;
 import com.ctre.phoenix6.signals.BridgeOutputValue;
@@ -33,6 +34,7 @@ import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorDirection;
 import edu.wpi.team190.gompeilib.io.motor.config.NeutralMode;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
+import edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.inputs.BridgeOutput;
 import edu.wpi.team190.gompeilib.io.motor.inputs.ConnectedMotor;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorControlMode;
@@ -77,10 +79,7 @@ public final class TalonFXConversions {
 
     talon.CurrentLimits = toCurrentLimitsConfigs(config.currentLimits);
 
-    talon.TorqueCurrent.PeakForwardTorqueCurrent =
-        config.torqueCurrentLimits.peakForward().in(Amps);
-    talon.TorqueCurrent.PeakReverseTorqueCurrent =
-        config.torqueCurrentLimits.peakReverse().in(Amps);
+    talon.TorqueCurrent = toTorqueCurrentConfigs(config.torqueCurrentLimits);
 
     config
         .softLimits
@@ -159,6 +158,19 @@ public final class TalonFXConversions {
   }
 
   /**
+   * Converts peak torque-current limits.
+   *
+   * @param limits the limits
+   * @return the Phoenix6 torque-current configs
+   */
+  public static TorqueCurrentConfigs toTorqueCurrentConfigs(TorqueCurrentLimits limits) {
+    TorqueCurrentConfigs configs = new TorqueCurrentConfigs();
+    configs.PeakForwardTorqueCurrent = limits.peakForward().in(Amps);
+    configs.PeakReverseTorqueCurrent = limits.peakReverse().in(Amps);
+    return configs;
+  }
+
+  /**
    * Converts motion-profile constraints.
    *
    * @param profile the constraints
@@ -190,6 +202,9 @@ public final class TalonFXConversions {
           case SlotConfig.Velocity velocity -> toVelocitySlot(velocity.gains());
         };
     configs.SlotNumber = slot.ordinal();
+    if (slotConfig.gravityType() == GravityType.NONE) {
+      configs.kG = 0.0;
+    }
     configs.GravityType =
         slotConfig.gravityType() == GravityType.COSINE
             ? GravityTypeValue.Arm_Cosine
@@ -1094,26 +1109,6 @@ public final class TalonFXConversions {
    */
   public static boolean isFOC(DifferentialControlModeValue mode) {
     return isFOC(ControlModeValue.valueOf(mode.value));
-  }
-
-  /**
-   * Returns whether a control mode closes the loop on position.
-   *
-   * @param mode the control mode
-   * @return true for position and position-profile modes
-   */
-  public static boolean isPositionMode(MotorControlMode mode) {
-    return mode.name().contains("POSITION");
-  }
-
-  /**
-   * Returns whether a control mode closes the loop on velocity.
-   *
-   * @param mode the control mode
-   * @return true for velocity and velocity-profile modes
-   */
-  public static boolean isVelocityMode(MotorControlMode mode) {
-    return mode.name().contains("VELOCITY");
   }
 
   /**

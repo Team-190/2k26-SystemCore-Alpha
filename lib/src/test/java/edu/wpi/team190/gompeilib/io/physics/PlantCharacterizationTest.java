@@ -58,6 +58,11 @@ public class PlantCharacterizationTest {
     PlantCharacterization<VoltageUnit> constant =
         plant().toBuilder().withGravityType(GravityType.CONSTANT).build();
     assertEquals(1.0, constant.gravityFactor(Math.PI / 3));
+
+    PlantCharacterization<VoltageUnit> none =
+        plant().toBuilder().withGravityType(GravityType.NONE).build();
+    assertEquals(0.0, none.gravityFactor(Math.PI / 3));
+    assertEquals(0.0, none.kG());
   }
 
   @Test

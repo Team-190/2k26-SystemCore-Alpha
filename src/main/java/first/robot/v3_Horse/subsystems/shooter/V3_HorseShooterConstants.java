@@ -11,6 +11,7 @@ import edu.wpi.team190.gompeilib.io.base.CANBusId;
 import edu.wpi.team190.gompeilib.io.motor.config.CurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.config.FollowerMotor;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
+import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorAlignment;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorDirection;
@@ -67,17 +68,18 @@ public class V3_HorseShooterConstants {
               Gains.angularVelocity(Amps) // TODO: Use Real Value
                   .withPrefix("Shooter/Flywheel/Torque")
                   .withKP(AmpsPerRotationPerSecond.ofNative(10))
-                  .withKS(Amps.of(3.6715))
-                  .withKV(AmpsPerRadianPerSecond.ofNative(0.011621))
-                  .withKA(AmpsPerRadianPerSecondSquared.ofNative(0.31749))
+                  .withKS(Amps.of(3.24994))
+                  .withKV(AmpsPerRotationPerSecond.ofNative(0.113092))
+                  .withKA(AmpsPerRotationPerSecondSquared.ofNative(1.82274))
                   .build())
           .withFlywheelGearbox(DCMotor.getKrakenX60Foc(4))
-          // From CAD until the torque characterization runs; then paste its printed plant here
+          // Measured by the torque characterization on 2026-12-29
           .withPlant(
-              PlantCharacterization.ofInertia(
-                      DCMotor.getKrakenX60Foc(4),
-                      30.0 / 18.0,
-                      KilogramSquareMeters.of(0.09473883059))
+              PlantCharacterization.current()
+                  .withKS(Amps.of(3.24994))
+                  .withKV(AmpsPerRotationPerSecond.ofNative(0.113092))
+                  .withKA(AmpsPerRotationPerSecondSquared.ofNative(1.82274))
+                  .withGravityType(GravityType.NONE)
                   .build())
           .withConstraints(
               AngularVelocityConstraints.builder()
@@ -95,7 +97,7 @@ public class V3_HorseShooterConstants {
                   .withStepOutput(Volts.of(8))
                   .withQuasistaticTimeout(Seconds.of(24))
                   .withDynamicTimeout(Seconds.of(10))
-                  .withSettleTime(Seconds.of(6))
+                  .withSettleTime(Seconds.of(1))
                   .build())
           .withCurrentCharacterization(
               CharacterizationConfig.current()
@@ -104,7 +106,7 @@ public class V3_HorseShooterConstants {
                   .withStepOutput(Amps.of(40))
                   .withQuasistaticTimeout(Seconds.of(10))
                   .withDynamicTimeout(Seconds.of(10))
-                  .withSettleTime(Seconds.of(20))
+                  .withSettleTime(Seconds.of(1))
                   .build())
           .build();
 
@@ -133,33 +135,35 @@ public class V3_HorseShooterConstants {
                       SlotConfig.position(
                           Gains.angularPosition(Volts)
                               .withPrefix("Shooter/Hood")
-                              .withKP(VoltsPerRotation.ofNative(1152))
-                              .withKD(VoltsPerRotationPerSecond.ofNative(20))
-                              .withKS(Volts.of(0.60085))
-                              .withKV(VoltsPerRotationPerSecond.ofNative(0.15846))
-                              .withKA(VoltsPerRotationPerSecondSquared.ofNative(0.13428))
-                              .build()))
+                              .withKP(VoltsPerRotation.ofNative(2000))
+                              .withKS(Volts.of(0.413643))
+                              .withKV(VoltsPerRotationPerSecond.ofNative(6.96421))
+                              .withKA(VoltsPerRotationPerSecondSquared.ofNative(0.0979839))
+                              .withKG(Volts.of(0.185068))
+                              .build(),
+                          GravityType.COSINE))
                   .build())
           .withArmParameters(
               ArmConstants.ArmParameters.builder()
                   .withArmGearbox(HOOD_GEARBOX)
                   .withMinAngle(HOOD_MIN_ANGLE)
                   .withMaxAngle(HOOD_MAX_ANGLE)
-                  // Measured kS and kA. kV is the motor model's: the hood's travel is too short for
-                  // the quasistatic legs to reach a steady speed, so its measured kV is unreliable
+                  // Measured on 2026-12-29. kV is within 4% of the motor model's. kA is rough: it
+                  // moved about 30% between runs, since the hood's travel keeps the legs short
                   .withPlant(
                       PlantCharacterization.voltage()
-                          .withKS(Volts.of(0.60085))
-                          .withKV(
-                              VoltsPerRadianPerSecond.ofNative(HOOD_GEAR_RATIO / HOOD_GEARBOX.Kv))
-                          .withKA(VoltsPerRotationPerSecondSquared.ofNative(0.13428))
+                          .withKS(Volts.of(0.413643))
+                          .withKV(VoltsPerRotationPerSecond.ofNative(6.96421))
+                          .withKA(VoltsPerRotationPerSecondSquared.ofNative(0.0979839))
+                          .withKG(Volts.of(0.185068))
+                          .withGravityType(GravityType.COSINE)
                           .build())
                   .build())
           .withConstraints(
               AngularPositionConstraints.builder()
                   .withPrefix("Shooter/Hood")
-                  .withMaxVelocity(RadiansPerSecond.of(37.5))
-                  .withMaxAcceleration(RadiansPerSecondPerSecond.of(70))
+                  .withMaxVelocity(RadiansPerSecond.of(15))
+                  .withMaxAcceleration(RadiansPerSecondPerSecond.of(30))
                   .withGoalTolerance(Degrees.of(1))
                   .build())
           .withCharacterization(

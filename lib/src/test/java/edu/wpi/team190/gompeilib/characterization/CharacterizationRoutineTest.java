@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.wpilib.units.Units.*;
 
+import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.characterization.CharacterizationConfig.Leg;
 import edu.wpi.team190.gompeilib.characterization.CharacterizationRoutine.EndReason;
@@ -18,7 +19,9 @@ import edu.wpi.team190.gompeilib.io.motor.MotorControllerGroup;
 import edu.wpi.team190.gompeilib.io.motor.config.CurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
+import edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
+import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
 import edu.wpi.team190.gompeilib.io.motor.outputs.MotorRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
@@ -60,6 +63,9 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
       v -> new OpenLoopRequest.VoltageOutput(Volts.of(v.in(Volts)), true, RequestOptions.DEFAULT);
   private static final Function<Measure<CurrentUnit>, MotorRequest> AMPS =
       a -> new OpenLoopRequest.CurrentOutput(Amps.of(a.in(Amps)));
+
+  private static final TorqueCurrentLimits ONE_SIDED =
+      new TorqueCurrentLimits(Amps.of(60), Amps.of(0));
 
   private MockedStatic<Logger> logger;
   private TestMotors motors;
@@ -104,7 +110,7 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
       MechanismCore core,
       Function<Measure<U>, MotorRequest> request,
       Optional<CharacterizationConstraint<?>> constraint) {
-    return new MechanismTarget<>(core, request, constraint, Optional.empty(), Optional.empty());
+    return new MechanismTarget<>(core, request, constraint, GravityType.NONE, Optional.empty());
   }
 
   private CharacterizationRoutine<VoltageUnit> routine(
@@ -125,16 +131,19 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
     return command.isFinished();
   }
 
-  /** A target that reports samples from a known plant, one per call. */
+  /**
+   * A target that reports samples from a known plant, one per 10 ms call. The acceleration it
+   * reports is 7 times too low, as the TalonFX's is.
+   */
   private static final class SyntheticTarget implements Target<VoltageUnit> {
     private final double kS;
     private final double kV;
     private final double kA;
     private final double kG;
-    private final Optional<GravityType> gravity;
+    private final GravityType gravity;
     private int calls = 0;
 
-    SyntheticTarget(double kS, double kV, double kA, double kG, Optional<GravityType> gravity) {
+    SyntheticTarget(double kS, double kV, double kA, double kG, GravityType gravity) {
       this.kS = kS;
       this.kV = kV;
       this.kA = kA;
@@ -156,12 +165,13 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
     @Override
     public Sample sample(OutputType effort) {
       calls++;
-      double velocity = 3 * Math.sin(calls * 0.37) + (calls % 2 == 0 ? 0.5 : -0.5);
-      double acceleration = 4 * Math.cos(calls * 0.91);
-      double angle = 0.8 * Math.sin(calls * 0.13);
-      double load = gravity.isPresent() ? kG * Math.cos(angle) : 0.0;
+      double time = calls * 0.01;
+      double velocity = 4 + 3 * Math.sin(3 * time);
+      double acceleration = 9 * Math.cos(3 * time);
+      double angle = 0.8 * Math.sin(time);
+      double load = gravity != GravityType.NONE ? kG * Math.cos(angle) : 0.0;
       double effortValue = kS * Math.signum(velocity) + kV * velocity + kA * acceleration + load;
-      return new Sample(effortValue, angle, velocity, acceleration, velocity * kV);
+      return new Sample(effortValue, angle, velocity, acceleration / 7, velocity * kV);
     }
 
     @Override
@@ -170,7 +180,7 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
     }
 
     @Override
-    public Optional<GravityType> gravity() {
+    public GravityType gravity() {
       return gravity;
     }
 
@@ -464,20 +474,20 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
     Optional<CharacterizationConstraint<?>> none = Optional.empty();
     assertThrows(
         NullPointerException.class,
-        () -> new MechanismTarget<>(null, VOLTS, none, Optional.empty(), Optional.empty()));
+        () -> new MechanismTarget<>(null, VOLTS, none, GravityType.NONE, Optional.empty()));
     assertThrows(
         NullPointerException.class,
         () ->
-            new MechanismTarget<VoltageUnit>(core, null, none, Optional.empty(), Optional.empty()));
+            new MechanismTarget<VoltageUnit>(core, null, none, GravityType.NONE, Optional.empty()));
     assertThrows(
         NullPointerException.class,
-        () -> new MechanismTarget<>(core, VOLTS, null, Optional.empty(), Optional.empty()));
+        () -> new MechanismTarget<>(core, VOLTS, null, GravityType.NONE, Optional.empty()));
     assertThrows(
         NullPointerException.class,
         () -> new MechanismTarget<>(core, VOLTS, none, null, Optional.empty()));
     assertThrows(
         NullPointerException.class,
-        () -> new MechanismTarget<>(core, VOLTS, none, Optional.empty(), null));
+        () -> new MechanismTarget<>(core, VOLTS, none, GravityType.NONE, null));
   }
 
   @Test
@@ -511,19 +521,24 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
 
   @Test
   public void testReportPrintsThePlantAndGains() {
-    SyntheticTarget target = new SyntheticTarget(0.3, 0.2, 0.05, 0.0, Optional.empty());
+    SyntheticTarget target = new SyntheticTarget(0.3, 0.2, 0.05, 0.0, GravityType.NONE);
     CharacterizationRoutine<VoltageUnit> routine =
         new CharacterizationRoutine<>(config().build(), motors.subsystem, List.of(target));
     Command leg = routine.leg(Leg.DYNAMIC_FORWARD);
     leg.initialize();
-    for (int i = 0; i < 40; i++) {
-      leg.execute();
+    for (int i = 0; i < 250; i++) {
+      loop(leg, 0.01);
+    }
+    leg.end(false);
+    leg.initialize();
+    for (int i = 0; i < 250; i++) {
+      loop(leg, 0.01);
     }
 
     Result result = routine.fit(0);
-    assertEquals(0.3, result.kS().value(), 1e-9);
-    assertEquals(0.2, result.kV().value(), 1e-9);
-    assertEquals(0.05, result.kA().value(), 1e-9);
+    assertEquals(0.3, result.kS().value(), 1e-3);
+    assertEquals(0.2, result.kV().value(), 1e-3);
+    assertEquals(0.05, result.kA().value(), 1e-3);
 
     String report = routine.report();
     assertTrue(report.startsWith("********** Characterization: Test/Synthetic **********\n"));
@@ -535,7 +550,10 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
                 + String.format(java.util.Locale.ROOT, "%.6g", 0.2 * 2 * Math.PI)
                 + "))\n"));
     logger.verify(() -> Logger.recordOutput(eq("Test/Synthetic/Characterization/kS"), anyDouble()));
-    logger.verify(() -> Logger.recordOutput(eq("Test/Synthetic/Characterization/Samples"), eq(40)));
+    logger.verify(
+        () ->
+            Logger.recordOutput(
+                eq("Test/Synthetic/Characterization/Samples"), eq(result.samples())));
   }
 
   @Test
@@ -546,7 +564,7 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
             new Coefficient(0.5, 0.01),
             new Coefficient(-0.1, 0.01),
             new Coefficient(1.5, 0.01),
-            Optional.of(GravityType.CONSTANT),
+            GravityType.CONSTANT,
             0.99,
             0.25,
             100,
@@ -571,7 +589,7 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
                 result.kV(),
                 new Coefficient(0.1, 0.01),
                 Coefficient.NONE,
-                Optional.empty(),
+                GravityType.NONE,
                 0.99,
                 0.25,
                 100,
@@ -580,7 +598,7 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
             Optional.empty());
     assertFalse(angular.contains("WARNING"));
     assertFalse(angular.contains("withKG"));
-    assertFalse(angular.contains("withGravityType"));
+    assertTrue(angular.contains("    .withGravityType(GravityType.NONE)\n"));
     assertTrue(angular.contains("Gains:\n    .withKS(Volts.of(2.00000))\n"));
   }
 
@@ -592,6 +610,14 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
       PlantCharacterization<?> plant,
       CharacterizationConfig<U> config,
       Function<Measure<U>, MotorRequest> request) {
+    return roundTrip(plant, config, request, TorqueCurrentLimits.NONE);
+  }
+
+  private static <U extends Unit> Result roundTrip(
+      PlantCharacterization<?> plant,
+      CharacterizationConfig<U> config,
+      Function<Measure<U>, MotorRequest> request,
+      TorqueCurrentLimits torqueLimits) {
     DCMotor gearbox = DCMotor.getKrakenX60(1);
     PlantMechanismSim mechanism = new PlantMechanismSim(gearbox, 5.0, plant);
     MotorControllerGroup group =
@@ -601,6 +627,7 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
                 .withBus(CANBusId.named("rio"))
                 .withGearRatio(5.0)
                 .withCurrentLimits(new CurrentLimits(120, 120))
+                .withTorqueCurrentLimits(torqueLimits)
                 .build(),
             MotorIOSim.factory(mechanism));
     TestMotors owner = new TestMotors();
@@ -614,8 +641,9 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
     Command command = routine.command();
     command.initialize();
     boolean finished = false;
-    for (int i = 0; i < 2000 && !finished; i++) {
-      SimHooks.stepTiming(0.02);
+    for (int i = 0; i < 8000 && !finished; i++) {
+      // The sim advances one loop period per read, so the clock must too
+      SimHooks.stepTiming(GompeiLib.getLoopPeriod());
       core.periodic();
       command.execute();
       finished = command.isFinished();
@@ -679,6 +707,153 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void testMeasuresBothWaysDespiteAOneSidedTorqueLimit() {
+    PlantCharacterization<CurrentUnit> plant =
+        PlantCharacterization.current()
+            .withKS(Amps.of(2.0))
+            .withKV(AmpsPerRadianPerSecond.ofNative(0.1))
+            .withKA(AmpsPerRadianPerSecondSquared.ofNative(0.5))
+            .build();
+
+    Result result =
+        roundTrip(
+            plant,
+            CharacterizationConfig.current()
+                .withRampRate(AmpsPerSecond.ofNative(4))
+                .withStepOutput(Amps.of(20))
+                .withQuasistaticTimeout(Seconds.of(4))
+                .withDynamicTimeout(Seconds.of(1))
+                .withSettleTime(Seconds.of(0.1))
+                .withLegs(Set.of(Leg.QUASISTATIC_REVERSE, Leg.DYNAMIC_REVERSE))
+                .build(),
+            AMPS,
+            new TorqueCurrentLimits(Amps.of(60), Amps.of(0)));
+
+    assertEquals(2.0, result.kS().value(), 0.2);
+    assertEquals(0.1, result.kV().value(), 0.01);
+    assertEquals(0.5, result.kA().value(), 0.05);
+  }
+
+  /** A routine on a mechanism that normally can't be driven in reverse. */
+  private static <U extends Unit> CharacterizationRoutine<U> oneSidedRoutine(
+      TestMotors motors,
+      CharacterizationConfig<U> config,
+      Function<Measure<U>, MotorRequest> request) {
+    MotorIOFactory factory = mock(MotorIOFactory.class);
+    when(factory.family()).thenReturn("Mock");
+    when(factory.create(any())).thenReturn(motors.motor);
+    MotorControllerGroup group =
+        new MotorControllerGroup(
+            MotorConfig.builder()
+                .withCanId(1)
+                .withBus(CANBusId.named("rio"))
+                .withCurrentLimits(new CurrentLimits(40, 40))
+                .withTorqueCurrentLimits(ONE_SIDED)
+                .build(),
+            factory);
+    return new CharacterizationRoutine<>(
+        config,
+        motors.subsystem,
+        List.of(
+            target(
+                new MechanismCore(group, motors.subsystem, "OneSided"),
+                request,
+                Optional.empty())));
+  }
+
+  @Test
+  public void testRestoresAOneSidedTorqueLimitWhenCancelled() {
+    CharacterizationConfig<CurrentUnit> config =
+        CharacterizationConfig.current()
+            .withRampRate(AmpsPerSecond.ofNative(4))
+            .withStepOutput(Amps.of(20))
+            .withQuasistaticTimeout(Seconds.of(4))
+            .withDynamicTimeout(Seconds.of(1))
+            .build();
+    Command command = oneSidedRoutine(motors, config, AMPS).command();
+    command.initialize();
+    loop(command, 0.02);
+    verify(motors.motor).updateTorqueCurrentLimits(TorqueCurrentLimits.symmetric(Amps.of(60)));
+    verify(motors.motor, never()).updateTorqueCurrentLimits(ONE_SIDED);
+
+    command.end(true);
+    verify(motors.motor).updateTorqueCurrentLimits(ONE_SIDED);
+  }
+
+  @Test
+  public void testLeavesTorqueLimitsAloneWhenTheyDontMatter() {
+    Command voltage = oneSidedRoutine(motors, config().build(), VOLTS).command();
+    voltage.initialize();
+    voltage.end(true);
+
+    CharacterizationConfig<CurrentUnit> current =
+        CharacterizationConfig.current()
+            .withRampRate(AmpsPerSecond.ofNative(4))
+            .withStepOutput(Amps.of(20))
+            .withQuasistaticTimeout(Seconds.of(4))
+            .withDynamicTimeout(Seconds.of(1))
+            .build();
+    Command symmetric =
+        new CharacterizationRoutine<>(
+                current, motors.subsystem, List.of(target(core, AMPS, Optional.empty())))
+            .command();
+    symmetric.initialize();
+    symmetric.end(true);
+    verify(motors.motor, never()).updateTorqueCurrentLimits(any());
+  }
+
+  @Test
+  public void testWaitsForAFullStopBeforeEveryLeg() {
+    CharacterizationConfig<VoltageUnit> config =
+        config()
+            .withQuasistaticTimeout(Seconds.of(0.1))
+            .withLegs(Set.of(Leg.QUASISTATIC_FORWARD, Leg.DYNAMIC_FORWARD))
+            .build();
+    Command command = routine(config, Optional.empty()).command();
+
+    // Still spinning from before the routine: the first leg waits
+    motors.read(t -> t.feedback.velocity = RadiansPerSecond.of(-5));
+    command.initialize();
+    verify(motors.motor).setControl(volts(0));
+    for (int i = 0; i < 50; i++) {
+      loop(command, 0.02);
+    }
+    logger.verify(() -> Logger.recordOutput(STATE, "quasistatic-forward"), never());
+
+    motors.read(t -> t.feedback.velocity = RadiansPerSecond.of(0));
+    for (int i = 0; i < 10; i++) {
+      loop(command, 0.02);
+    }
+    logger.verify(() -> Logger.recordOutput(STATE, "quasistatic-forward"), atLeastOnce());
+
+    // Coasting far longer than the settle time doesn't start the next leg
+    motors.read(t -> t.feedback.velocity = RadiansPerSecond.of(-5));
+    for (int i = 0; i < 200; i++) {
+      loop(command, 0.02);
+    }
+    logger.verify(() -> Logger.recordOutput(STATE, "dynamic-forward"), never());
+
+    // Nor does passing through zero for less than the settle time
+    motors.read(t -> t.feedback.velocity = RadiansPerSecond.of(0));
+    for (int i = 0; i < 20; i++) {
+      loop(command, 0.02);
+    }
+    motors.read(t -> t.feedback.velocity = RadiansPerSecond.of(0.2));
+    loop(command, 0.02);
+    motors.read(t -> t.feedback.velocity = RadiansPerSecond.of(0));
+    for (int i = 0; i < 20; i++) {
+      loop(command, 0.02);
+    }
+    logger.verify(() -> Logger.recordOutput(STATE, "dynamic-forward"), never());
+
+    for (int i = 0; i < 10; i++) {
+      loop(command, 0.02);
+    }
+    logger.verify(() -> Logger.recordOutput(STATE, "dynamic-forward"), atLeastOnce());
+    command.end(true);
+  }
+
+  @Test
   public void testEndReasons() {
     assertArrayEquals(
         new EndReason[] {
@@ -690,7 +865,7 @@ public class CharacterizationRoutineTest extends GompeiLibTestBase {
 
   @Test
   public void testCollectsSamplesAcrossLegsUntilTheCommandRestarts() {
-    SyntheticTarget target = new SyntheticTarget(0.3, 0.2, 0.05, 0.0, Optional.empty());
+    SyntheticTarget target = new SyntheticTarget(0.3, 0.2, 0.05, 0.0, GravityType.NONE);
     CharacterizationRoutine<VoltageUnit> routine =
         new CharacterizationRoutine<>(
             config().withLegs(Set.of(Leg.DYNAMIC_FORWARD)).build(),

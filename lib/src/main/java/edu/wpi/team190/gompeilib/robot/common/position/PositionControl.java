@@ -3,6 +3,7 @@ package edu.wpi.team190.gompeilib.robot.common.position;
 import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.control.Setpoint;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
+import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.outputs.Feedforward;
 import edu.wpi.team190.gompeilib.io.motor.outputs.MotorRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
@@ -206,6 +207,21 @@ public final class PositionControl<P extends Unit> implements MechanismCore.Cont
     core.getMotors().setPosition(conversion.toMotorPosition(position));
   }
 
+  /**
+   * Returns the setpoint the motor's loop is following right now, in the mechanism's unit. With a
+   * motion profile it moves from the start to the goal; without one it is the goal. While the motor
+   * isn't running a position loop, such as when it is disabled, there is no setpoint and this is
+   * the measured position.
+   *
+   * @return the setpoint
+   */
+  public Measure<P> getPositionSetpoint() {
+    MotorTelemetry leader = core.getMotors().leader();
+    return leader.controlState.controlMode.isPosition()
+        ? conversion.fromMotorPosition(leader.closedLoop.closedLoopPositionReference)
+        : getPosition();
+  }
+
   public boolean atGoal() {
     return atGoal(goal.getNewSetpoint());
   }
@@ -247,8 +263,11 @@ public final class PositionControl<P extends Unit> implements MechanismCore.Cont
 
   @Override
   public void periodic(String topic) {
-    Logger.recordOutputMeasure(topic + "/Position/Goal", goal.getSetpoint());
-    Logger.recordOutputMeasure(topic + "/Position/Offset", goal.getOffset());
+    Logger.recordOutputMeasure(
+        topic + "/Position/Goal", conversion.inPositionUnit(goal.getSetpoint()));
+    Logger.recordOutputMeasure(
+        topic + "/Position/Offset", conversion.inPositionUnit(goal.getOffset()));
+    Logger.recordOutputMeasure(topic + "/Position/Setpoint", getPositionSetpoint());
     Logger.recordOutputMeasure(topic + "/Position/Measured", getPosition());
     Logger.recordOutput(topic + "/Position/AtGoal", atGoal());
     Logger.recordOutput(topic + "/Position/GainSlot", getGainSlot().name());

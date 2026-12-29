@@ -13,6 +13,7 @@ import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.characterization.CharacterizationConfig;
 import edu.wpi.team190.gompeilib.characterization.CharacterizationConfig.Leg;
 import edu.wpi.team190.gompeilib.characterization.FeedforwardFit.Sample;
+import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.robot.subsystems.drive.swerve.SwerveDrive;
@@ -139,7 +140,7 @@ public class SwerveDriveCommandsTest extends GompeiLibTestBase {
     when(drive.getFFCharacterizationSample(OutputType.CURRENT)).thenReturn(sample);
     assertSame(sample, amps.sample(OutputType.CURRENT));
     assertFalse(volts.atLimit(Leg.DYNAMIC_FORWARD));
-    assertTrue(volts.gravity().isEmpty());
+    assertEquals(GravityType.NONE, volts.gravity());
     assertTrue(volts.distancePerRadian().isEmpty());
   }
 

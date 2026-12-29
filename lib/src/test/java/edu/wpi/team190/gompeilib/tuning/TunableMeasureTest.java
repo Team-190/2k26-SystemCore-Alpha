@@ -45,10 +45,10 @@ public class TunableMeasureTest extends GompeiLibTestBase {
     TunableMeasure<AngularVelocity> velocity =
         GompeiTunables.measure(table, "Velocity", RotationsPerSecond.of(2.0), null);
 
-    assertEquals(2.0, backend.getDouble("/Measure/Velocity"));
+    assertEquals(2.0, backend.getDouble("/Measure/Velocity (R per s)"));
     assertSame(RotationsPerSecond, velocity.unit());
     assertEquals(4.0 * Math.PI, velocity.get().in(RadiansPerSecond), 1e-9);
-    assertSame(velocity.getInnerTunable(), backend.getTunable("/Measure/Velocity"));
+    assertSame(velocity.getInnerTunable(), backend.getTunable("/Measure/Velocity (R per s)"));
   }
 
   @Test
@@ -58,7 +58,7 @@ public class TunableMeasureTest extends GompeiLibTestBase {
     TunableMeasure<Distance> distance =
         GompeiTunables.measure(table, "Distance", Inches.of(3.0), tuned::incrementAndGet);
 
-    backend.setDouble("/Measure/Distance", 6.0);
+    backend.setDouble("/Measure/Distance (in)", 6.0);
     TunableRegistry.update();
 
     assertEquals(6.0, distance.get().in(Inches), 1e-9);
@@ -74,7 +74,7 @@ public class TunableMeasureTest extends GompeiLibTestBase {
     distance.set(Centimeters.of(50.0));
     assertEquals(0.5, distance.get().in(Meters), 1e-9);
     assertSame(Meters, distance.get().unit());
-    assertEquals(0.5, backend.getDouble("/Measure/Set"), 1e-9);
+    assertEquals(0.5, backend.getDouble("/Measure/Set (m)"), 1e-9);
     assertTrue(distance.hasChanged());
     assertTrue(distance.supportsChangeNotification());
     distance.resetChanged();
@@ -102,7 +102,7 @@ public class TunableMeasureTest extends GompeiLibTestBase {
         GompeiTunables.measure(
             GompeiTunables.table("Measure"), "Rate", VoltsPerSecond.ofNative(1.0), null);
 
-    backend.setDouble("/Measure/Rate", 2.0);
+    backend.setDouble("/Measure/Rate (V per s)", 2.0);
     TunableRegistry.update();
 
     Per<VoltageUnit, TimeUnit> edited = rate.get();

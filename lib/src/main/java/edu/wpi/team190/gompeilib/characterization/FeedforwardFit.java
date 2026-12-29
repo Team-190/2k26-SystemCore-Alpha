@@ -4,7 +4,6 @@ import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.OptionalDouble;
 
 /**
@@ -74,7 +73,7 @@ public final class FeedforwardFit {
    * @param kV effort per radian per second
    * @param kA effort per radian per second squared
    * @param kG effort against gravity at full load, or {@link Coefficient#NONE} without gravity
-   * @param gravity how gravity loads the mechanism, or empty if it doesn't
+   * @param gravity how gravity loads the mechanism
    * @param rSquared the fraction of the effort's variance the model explains
    * @param rmse the root-mean-square residual, in base effort units
    * @param samples how many samples were fitted
@@ -85,7 +84,7 @@ public final class FeedforwardFit {
       Coefficient kV,
       Coefficient kA,
       Coefficient kG,
-      Optional<GravityType> gravity,
+      GravityType gravity,
       double rSquared,
       double rmse,
       int samples,
@@ -103,7 +102,7 @@ public final class FeedforwardFit {
       check(warnings, "kS", kS);
       check(warnings, "kV", kV);
       check(warnings, "kA", kA);
-      if (gravity.isPresent()) {
+      if (gravity != GravityType.NONE) {
         check(warnings, "kG", kG);
       }
       if (voltage && motorModelKV.isPresent()) {
@@ -137,12 +136,12 @@ public final class FeedforwardFit {
    * Fits the samples.
    *
    * @param samples the samples, in any order
-   * @param gravity how gravity loads the mechanism, or empty to leave kG out
+   * @param gravity how gravity loads the mechanism, or {@link GravityType#NONE} to leave kG out
    * @return the fit
    * @throws IllegalArgumentException if fewer than {@link #MIN_SAMPLES} samples are moving, or the
    *     samples can't tell two terms apart
    */
-  public static Result fit(List<Sample> samples, Optional<GravityType> gravity) {
+  public static Result fit(List<Sample> samples, GravityType gravity) {
     Objects.requireNonNull(gravity, "gravity");
     List<Sample> moving =
         samples.stream().filter(sample -> Math.abs(sample.velocity()) >= MIN_VELOCITY).toList();
@@ -155,7 +154,7 @@ public final class FeedforwardFit {
               + ": did the mechanism move?");
     }
 
-    int terms = gravity.isPresent() ? 4 : 3;
+    int terms = gravity != GravityType.NONE ? 4 : 3;
     double[][] normal = new double[terms][terms];
     double[] projection = new double[terms];
     double effortSum = 0.0;
@@ -206,7 +205,7 @@ public final class FeedforwardFit {
         coefficients[0],
         coefficients[1],
         coefficients[2],
-        gravity.isPresent() ? coefficients[3] : Coefficient.NONE,
+        gravity != GravityType.NONE ? coefficients[3] : Coefficient.NONE,
         gravity,
         totalSquares > 0 ? 1.0 - residualSquares / totalSquares : 1.0,
         Math.sqrt(residualSquares / moving.size()),
@@ -216,13 +215,13 @@ public final class FeedforwardFit {
             : OptionalDouble.empty());
   }
 
-  private static double[] features(Sample sample, Optional<GravityType> gravity, int terms) {
+  private static double[] features(Sample sample, GravityType gravity, int terms) {
     double[] row = new double[terms];
     row[0] = Math.signum(sample.velocity());
     row[1] = sample.velocity();
     row[2] = sample.acceleration();
-    if (gravity.isPresent()) {
-      row[3] = gravity.get() == GravityType.COSINE ? Math.cos(sample.position()) : 1.0;
+    if (gravity != GravityType.NONE) {
+      row[3] = gravity == GravityType.COSINE ? Math.cos(sample.position()) : 1.0;
     }
     return row;
   }

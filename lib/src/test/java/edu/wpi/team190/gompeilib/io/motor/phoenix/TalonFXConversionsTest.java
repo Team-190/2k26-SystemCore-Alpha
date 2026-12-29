@@ -254,6 +254,16 @@ public class TalonFXConversionsTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void shouldDropKGWithoutGravity() {
+    SlotConfigs slot =
+        TalonFXConversions.toSlotConfigs(
+            SlotConfig.position(
+                Gains.angularPosition(Volts).withKG(Volts.of(7)).build(), GravityType.NONE),
+            GainSlot.ZERO);
+    assertEquals(0, slot.kG);
+  }
+
+  @Test
   public void shouldWriteVelocityGainsPerRotationPerSecond() {
     SlotConfigs slot =
         TalonFXConversions.toSlotConfigs(
@@ -609,13 +619,12 @@ public class TalonFXConversionsTest extends GompeiLibTestBase {
 
   @Test
   public void testLoopFamilies() {
-    assertTrue(TalonFXConversions.isPositionMode(MotorControlMode.POSITION_CURRENT));
-    assertTrue(
-        TalonFXConversions.isPositionMode(MotorControlMode.EXPONENTIAL_PROFILED_POSITION_VOLTAGE));
-    assertFalse(TalonFXConversions.isPositionMode(MotorControlMode.VELOCITY_VOLTAGE));
-    assertTrue(TalonFXConversions.isVelocityMode(MotorControlMode.PROFILED_VELOCITY_CURRENT));
-    assertFalse(TalonFXConversions.isVelocityMode(MotorControlMode.VOLTAGE_OUTPUT));
-    assertFalse(TalonFXConversions.isPositionMode(MotorControlMode.FOLLOWER));
+    assertTrue(MotorControlMode.POSITION_CURRENT.isPosition());
+    assertTrue(MotorControlMode.EXPONENTIAL_PROFILED_POSITION_VOLTAGE.isPosition());
+    assertFalse(MotorControlMode.VELOCITY_VOLTAGE.isPosition());
+    assertTrue(MotorControlMode.PROFILED_VELOCITY_CURRENT.isVelocity());
+    assertFalse(MotorControlMode.VOLTAGE_OUTPUT.isVelocity());
+    assertFalse(MotorControlMode.FOLLOWER.isPosition());
   }
 
   @Test

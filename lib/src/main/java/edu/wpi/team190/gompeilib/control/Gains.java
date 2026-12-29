@@ -24,8 +24,9 @@ import org.wpilib.units.measure.Per;
 
 /**
  * A set of tunable feedback and feedforward gains, each a typed measure, published under {@code
- * prefix} (for example {@code /Tunables/<prefix>/kP}). Gains built without a prefix are not
- * published.
+ * prefix} in a {@value #GAINS_TABLE} folder of their own (for example {@code
+ * /Tunables/<prefix>/Gains/kP (V per R)}), which can be dragged onto a dashboard whole. Gains built
+ * without a prefix are not published.
  *
  * <p>The gains are generic over three units:
  *
@@ -43,9 +44,9 @@ import org.wpilib.units.measure.Per;
  * kV} output per {@code D}, and {@code kA} output per rate of {@code D}. A gain declared in the
  * wrong unit doesn't compile.
  *
- * <p>Each gain is published and edited in the unit it was declared in, with its unit next to it
- * (see {@link GompeiTunables}). A gain that isn't set is zero in the default unit the builder was
- * started with. Consumers read each gain in the unit they need: a simulation asks for gains per
+ * <p>Each gain is published and edited in the unit it was declared in, which its topic is named
+ * with (see {@link GompeiTunables}). A gain that isn't set is zero in the default unit the builder
+ * was started with. Consumers read each gain in the unit they need: a simulation asks for gains per
  * radian, a Phoenix slot asks for them per rotation, and nobody writes a conversion factor.
  *
  * @param <O> the output unit
@@ -53,6 +54,9 @@ import org.wpilib.units.measure.Per;
  * @param <D> the derivative unit {@code kV} and {@code kA} are per
  */
 public final class Gains<O extends Unit, Q extends Unit, D extends Unit> {
+  /** The folder under the prefix that holds the gains and nothing else. */
+  public static final String GAINS_TABLE = "Gains";
+
   /** One gain. */
   private enum Term {
     KP("kP", true),
@@ -97,7 +101,8 @@ public final class Gains<O extends Unit, Q extends Unit, D extends Unit> {
     for (Term term : Term.values()) {
       Measure<?> initial =
           Objects.requireNonNullElseGet(builder.values.get(term), () -> defaultUnit(term).zero());
-      tunables.put(term, GompeiTunables.measure(table, term.key, initial, onTune));
+      tunables.put(
+          term, GompeiTunables.measure(table, GAINS_TABLE + "/" + term.key, initial, onTune));
     }
     lastNotifiedValues = values();
   }

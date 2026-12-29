@@ -7,6 +7,7 @@ import edu.wpi.team190.gompeilib.io.base.MotionProfileConfigurableIO;
 import edu.wpi.team190.gompeilib.io.base.PositionResettableIO;
 import edu.wpi.team190.gompeilib.io.base.RequestControllableIO;
 import edu.wpi.team190.gompeilib.io.base.StickyFaultClearableIO;
+import edu.wpi.team190.gompeilib.io.base.TorqueCurrentLimitConfigurableIO;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorSignalGroup;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
@@ -24,6 +25,7 @@ public interface MotorIO
         GainSlotControllableIO,
         MotionProfileConfigurableIO,
         CurrentLimitConfigurableIO,
+        TorqueCurrentLimitConfigurableIO,
         StickyFaultClearableIO {
 
   /**

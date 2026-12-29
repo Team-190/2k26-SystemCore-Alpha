@@ -31,4 +31,14 @@ public record TorqueCurrentLimits(Current peakForward, Current peakReverse) {
   public static TorqueCurrentLimits symmetric(Current peak) {
     return new TorqueCurrentLimits(peak, peak.unaryMinus());
   }
+
+  /**
+   * Returns these limits with the smaller direction raised to match the larger.
+   *
+   * @return limits that are the same size in both directions
+   */
+  public TorqueCurrentLimits widened() {
+    double peak = Math.max(Math.abs(peakForward.in(Amps)), Math.abs(peakReverse.in(Amps)));
+    return symmetric(Amps.of(peak));
+  }
 }

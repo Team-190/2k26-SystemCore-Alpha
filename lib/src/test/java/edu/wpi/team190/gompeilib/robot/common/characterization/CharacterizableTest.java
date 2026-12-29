@@ -8,6 +8,7 @@ import static org.wpilib.units.Units.*;
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.characterization.CharacterizationConfig;
 import edu.wpi.team190.gompeilib.characterization.CharacterizationRoutine;
+import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.RequestOptions;
 import edu.wpi.team190.gompeilib.robot.common.core.MechanismCore;
@@ -42,7 +43,7 @@ public class CharacterizableTest extends GompeiLibTestBase {
   @Test
   public void testIsUnconstrainedByDefault() {
     assertTrue(mechanism.characterizationConstraint().isEmpty());
-    assertTrue(mechanism.characterizationGravity().isEmpty());
+    assertEquals(GravityType.NONE, mechanism.characterizationGravity());
     assertTrue(mechanism.characterizationDistancePerRadian().isEmpty());
   }
 
@@ -78,7 +79,7 @@ public class CharacterizableTest extends GompeiLibTestBase {
             mechanism.<VoltageUnit>characterizationTarget(mechanism.voltageControl()::request);
     assertSame(mechanism.core(), target.core());
     assertTrue(target.constraint().isEmpty());
-    assertTrue(target.gravity().isEmpty());
+    assertEquals(GravityType.NONE, target.gravity());
     assertTrue(target.distancePerRadian().isEmpty());
     assertEquals(
         new OpenLoopRequest.VoltageOutput(Volts.of(1.5), true, RequestOptions.DEFAULT),
@@ -100,7 +101,8 @@ public class CharacterizableTest extends GompeiLibTestBase {
     assertTrue(command.getRequirements().contains(motors.subsystem));
 
     command.initialize();
-    command.execute();
+    command.execute(); // idles and zeroes the output
+    command.execute(); // sees the mechanism is stopped
     command.execute();
     assertEquals(MechanismCore.IDLE, mechanism.getMode());
     verify(motors.motor, atLeastOnce()).setControl(isA(OpenLoopRequest.VoltageOutput.class));

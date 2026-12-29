@@ -3,7 +3,6 @@ package edu.wpi.team190.gompeilib.control.constraints;
 import static org.junit.jupiter.api.Assertions.*;
 
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
-import edu.wpi.team190.gompeilib.tuning.GompeiTunables;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.wpilib.tunable.MockTunableBackend;
@@ -72,7 +71,7 @@ public class AngularPositionConstraintsTest extends GompeiLibTestBase {
     // Only characterization reads the margin, so editing it leaves the profile listeners alone.
     AtomicInteger counter = new AtomicInteger(0);
     c.onChange(x -> counter.incrementAndGet());
-    backend.setDouble("/Margin/Characterization Margin", 0.3);
+    backend.setDouble("/Margin/Characterization Margin (rad)", 0.3);
     TunableRegistry.update();
     assertEquals(0.3, c.characterizationMargin().get().in(Units.Radians), 1e-9);
     assertEquals(0, counter.get());
@@ -92,21 +91,12 @@ public class AngularPositionConstraintsTest extends GompeiLibTestBase {
             .build();
 
     // Shown as the Motion Magic number from Phoenix Tuner, not its radians-per-second base value
-    assertEquals(2.0, backend.getDouble("/Hood/Max Velocity"));
-    assertEquals(1.0, backend.getDouble("/Hood/Goal Tolerance"));
-    assertEquals(
-        Units.RotationsPerSecond.symbol(),
-        backend.getValue("/Hood/Max Velocity" + GompeiTunables.UNIT_SUFFIX, String.class));
-    assertEquals(
-        Units.Degrees.symbol(),
-        backend.getValue("/Hood/Goal Tolerance" + GompeiTunables.UNIT_SUFFIX, String.class));
+    assertEquals(2.0, backend.getDouble("/Hood/Max Velocity (R per s)"));
+    assertEquals(1.0, backend.getDouble("/Hood/Goal Tolerance (°)"));
     // Unset constraints publish zero in rotations
-    assertEquals(0.0, backend.getDouble("/Hood/Max Acceleration"));
-    assertEquals(
-        Units.RotationsPerSecondPerSecond.symbol(),
-        backend.getValue("/Hood/Max Acceleration" + GompeiTunables.UNIT_SUFFIX, String.class));
+    assertEquals(0.0, backend.getDouble("/Hood/Max Acceleration (R per s per s)"));
 
-    backend.setDouble("/Hood/Max Velocity", 3.0);
+    backend.setDouble("/Hood/Max Velocity (R per s)", 3.0);
     TunableRegistry.update();
     assertEquals(3.0, c.getMaxVelocity(Units.RotationsPerSecond), 1e-9);
     assertEquals(6.0 * Math.PI, c.getMaxVelocity(Units.RadiansPerSecond), 1e-9);

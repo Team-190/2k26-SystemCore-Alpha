@@ -198,8 +198,8 @@ public class Extension
   }
 
   @Override
-  public Optional<GravityType> characterizationGravity() {
-    return Optional.of(GravityType.CONSTANT);
+  public GravityType characterizationGravity() {
+    return constants.extensionParameters.plant().gravityType();
   }
 
   @Override

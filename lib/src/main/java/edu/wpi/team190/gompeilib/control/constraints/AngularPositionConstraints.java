@@ -21,9 +21,9 @@ import org.wpilib.units.measure.AngularVelocity;
 
 /**
  * Tunable angular position constraints, published under {@code prefix} (for example {@code
- * /Tunables/<prefix>/Goal Tolerance}). Constraints built without a prefix are not published. Each
- * value is published and edited in the unit it was declared in, with its unit next to it. Unset
- * values default to zero, published in rotations, except the characterization margin, which
+ * /Tunables/<prefix>/Goal Tolerance (°)}). Constraints built without a prefix are not published.
+ * Each value is published and edited in the unit it was declared in, which its topic is named with.
+ * Unset values default to zero, published in rotations, except the characterization margin, which
  * defaults to the goal tolerance.
  */
 public final class AngularPositionConstraints

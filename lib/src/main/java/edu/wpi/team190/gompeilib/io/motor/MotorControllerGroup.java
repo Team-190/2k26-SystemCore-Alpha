@@ -9,6 +9,7 @@ import edu.wpi.team190.gompeilib.io.base.PositionResettableIO;
 import edu.wpi.team190.gompeilib.io.base.RequestControllableIO;
 import edu.wpi.team190.gompeilib.io.base.SignalRates;
 import edu.wpi.team190.gompeilib.io.base.StickyFaultClearableIO;
+import edu.wpi.team190.gompeilib.io.base.TorqueCurrentLimitConfigurableIO;
 import edu.wpi.team190.gompeilib.io.motor.config.CurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.config.FeedbackSensor;
 import edu.wpi.team190.gompeilib.io.motor.config.FollowerMotor;
@@ -21,6 +22,7 @@ import edu.wpi.team190.gompeilib.io.motor.config.MotorDirection;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorSignal;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorSignalGroup;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
+import edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
@@ -54,6 +56,7 @@ public class MotorControllerGroup
         GainSlotControllableIO,
         MotionProfileConfigurableIO,
         CurrentLimitConfigurableIO,
+        TorqueCurrentLimitConfigurableIO,
         StickyFaultClearableIO,
         ConnectedIO {
   /** The requests that give the same result whether followed or mirrored. */
@@ -82,6 +85,7 @@ public class MotorControllerGroup
   private final Member leader;
   private final List<Member> followers = new ArrayList<>();
   private final boolean hasMirroredFollower;
+  private final TorqueCurrentLimits configuredTorqueCurrentLimits;
 
   /** The signal groups with at least one signal on; the others are not logged. */
   private final List<MotorSignalGroup> loggedGroups;
@@ -171,6 +175,7 @@ public class MotorControllerGroup
               hardware ? FollowMode.HARDWARE : FollowMode.MIRROR));
     }
     hasMirroredFollower = mirrored;
+    configuredTorqueCurrentLimits = config.torqueCurrentLimits;
     loggedGroups = loggedGroups(config.signalRates);
   }
 
@@ -332,6 +337,28 @@ public class MotorControllerGroup
     for (Member member : members()) {
       member.io().updateCurrentLimits(currentLimits);
     }
+  }
+
+  /**
+   * Updates the peak torque current on every motor.
+   *
+   * @param torqueCurrentLimits the limits
+   */
+  @Override
+  public void updateTorqueCurrentLimits(TorqueCurrentLimits torqueCurrentLimits) {
+    for (Member member : members()) {
+      member.io().updateTorqueCurrentLimits(torqueCurrentLimits);
+    }
+  }
+
+  /**
+   * Returns the peak torque current the group was configured with, so a temporary change can be
+   * undone.
+   *
+   * @return the configured limits
+   */
+  public TorqueCurrentLimits configuredTorqueCurrentLimits() {
+    return configuredTorqueCurrentLimits;
   }
 
   /** Clears sticky faults on every motor. */

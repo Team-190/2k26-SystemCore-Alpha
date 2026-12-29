@@ -23,6 +23,7 @@ import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorSignal;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorSignalGroup;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
+import edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIO;
 import edu.wpi.team190.gompeilib.io.motor.interfaces.MotorIOFactory;
@@ -276,6 +277,8 @@ public class MotorIOTalonFX implements MotorIO {
       t.identity.isProLicensed = isProLicensed.getValue();
     if (fresh(MotorSignal.POSITION, position)) t.feedback.position = position.getValue();
     if (fresh(MotorSignal.VELOCITY, velocity)) t.feedback.velocity = velocity.getValue();
+    // Reads about 7x low on Phoenix 26.70.0-alpha-2, so characterization doesn't fit it. When CTRE
+    // fixes it, remove the workaround: see DerivedAcceleration in the characterization package.
     if (fresh(MotorSignal.ACCELERATION, acceleration))
       t.feedback.acceleration = acceleration.getValue();
     if (fresh(MotorSignal.ROTOR_POSITION, rotorPosition))
@@ -331,8 +334,8 @@ public class MotorIOTalonFX implements MotorIO {
     if (fresh(MotorSignal.GAIN_SLOT, closedLoopSlot)) {
       t.controlState.gainSlot = TalonFXConversions.toGainSlot(closedLoopSlot.getValue());
     }
-    boolean onPosition = TalonFXConversions.isPositionMode(t.controlState.controlMode);
-    boolean onVelocity = TalonFXConversions.isVelocityMode(t.controlState.controlMode);
+    boolean onPosition = t.controlState.controlMode.isPosition();
+    boolean onVelocity = t.controlState.controlMode.isVelocity();
     if (fresh(MotorSignal.CLOSED_LOOP_REFERENCE, closedLoopReference)) {
       double reference = closedLoopReference.getValue();
       t.closedLoop.closedLoopPositionReference = Rotations.of(onPosition ? reference : 0.0);
@@ -419,10 +422,8 @@ public class MotorIOTalonFX implements MotorIO {
     if (fresh(MotorSignal.DIFFERENTIAL_CLOSED_LOOP_OUTPUT, differentialClosedLoopOutput)) {
       t.differential.differentialClosedLoopOutput = differentialClosedLoopOutput.getValue();
     }
-    boolean differentialOnPosition =
-        TalonFXConversions.isPositionMode(t.differential.differentialControlMode);
-    boolean differentialOnVelocity =
-        TalonFXConversions.isVelocityMode(t.differential.differentialControlMode);
+    boolean differentialOnPosition = t.differential.differentialControlMode.isPosition();
+    boolean differentialOnVelocity = t.differential.differentialControlMode.isVelocity();
     if (fresh(MotorSignal.DIFFERENTIAL_CLOSED_LOOP_REFERENCE, differentialClosedLoopReference)) {
       double reference = differentialClosedLoopReference.getValue();
       t.differential.differentialClosedLoopPositionReference =
@@ -490,6 +491,17 @@ public class MotorIOTalonFX implements MotorIO {
   @Override
   public void updateCurrentLimits(CurrentLimits currentLimits) {
     talonFX.getConfigurator().apply(TalonFXConversions.toCurrentLimitsConfigs(currentLimits));
+  }
+
+  // Retried because a dropped restore would leave a one-way mechanism able to drive the other way
+  @Override
+  public void updateTorqueCurrentLimits(TorqueCurrentLimits torqueCurrentLimits) {
+    PhoenixUtil.tryUntilOk(
+        5,
+        () ->
+            talonFX
+                .getConfigurator()
+                .apply(TalonFXConversions.toTorqueCurrentConfigs(torqueCurrentLimits)));
   }
 
   @Override

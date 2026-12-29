@@ -696,6 +696,12 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     // The gravity type travels with the slot's gains.
     assertEquals(1.0, telemetry.closedLoop.closedLoopFeedforward, 1e-3);
 
+    motor.updateGains(
+        SlotConfig.position(TestGains.position(3.0, 0, 0, 0, 0, 0, 1.0), GravityType.NONE),
+        GainSlot.ZERO);
+    runOneStep(motor);
+    assertEquals(0.0, telemetry.closedLoop.closedLoopFeedforward, 1e-9);
+
     motor.updateGains(SlotConfig.position(TestGains.positionKP(2.0)), GainSlot.TWO);
     motor.setControl(
         new PositionRequest.PositionVoltage(
@@ -875,6 +881,10 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     limited.setControl(new OpenLoopRequest.CurrentOutput(Amps.of(40.0)));
     run(limited, 1);
     assertEquals(0.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
+
+    limited.updateTorqueCurrentLimits(TorqueCurrentLimits.symmetric(Amps.of(40.0)));
+    run(limited, 1);
+    assertTrue(telemetry.output.appliedVoltage.in(Volts) > 0.0);
   }
 
   @Test
