@@ -439,6 +439,34 @@ public class MotorIOSimTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void testProfiledPositionFeedsForwardTheProfilesAcceleration() {
+    MotorIOSim motor =
+        motor(
+            config()
+                .withSlot(
+                    GainSlot.ZERO, SlotConfig.position(TestGains.position(0, 0, 0, 0, 0, 0.5, 0)))
+                .withMotionProfile(
+                    new MotionProfileConfig(
+                        RotationsPerSecond.of(2.0),
+                        RotationsPerSecondPerSecond.of(4.0),
+                        RotationsPerSecondCubed.of(0.0),
+                        VoltsPerRotationPerSecond.ofNative(0.0),
+                        VoltsPerRotationPerSecondSquared.ofNative(0.0)))
+                .build());
+    motor.setControl(new PositionRequest.ProfiledPositionVoltage(Rotations.of(2.0)));
+
+    // Speeds up for 0.5 s, cruises for 0.5 s, then slows down for 0.5 s
+    run(motor, loopsFor(0.25));
+    assertEquals(0.5 * 4.0, telemetry.closedLoop.closedLoopFeedforward, 1e-6);
+    run(motor, loopsFor(0.5));
+    assertEquals(0.0, telemetry.closedLoop.closedLoopFeedforward, 1e-6);
+    run(motor, loopsFor(0.5));
+    assertEquals(-0.5 * 4.0, telemetry.closedLoop.closedLoopFeedforward, 1e-6);
+    run(motor, loopsFor(0.5));
+    assertEquals(0.0, telemetry.closedLoop.closedLoopFeedforward, 1e-6);
+  }
+
+  @Test
   public void testProfilesWithoutConstraintsJumpToTheTarget() {
     MotorIOSim motor = motor(config().build());
 

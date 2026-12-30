@@ -277,6 +277,8 @@ public class MotorIOSim implements MotorIO {
             ? position + Math.IEEEremainder(command.target() - position, 1.0)
             : command.target();
     double velocityTarget = command.velocity();
+    // A profile adds its own acceleration, which kA acts on as it does on the motor controller
+    double acceleration = command.acceleration();
     switch (command.profile()) {
       case Profile.None _ -> {
         setpointPosition = target;
@@ -297,6 +299,7 @@ public class MotorIOSim implements MotorIO {
                       new TrapezoidProfile.State(setpointPosition, setpointVelocity),
                       new TrapezoidProfile.State(target, 0.0));
           setpointPosition = next.position;
+          acceleration += (next.velocity - setpointVelocity) / dt;
           setpointVelocity = next.velocity;
         }
         velocityTarget = setpointVelocity;
@@ -316,6 +319,7 @@ public class MotorIOSim implements MotorIO {
                       new ExponentialProfile.State(setpointPosition, setpointVelocity),
                       new ExponentialProfile.State(target, 0.0));
           setpointPosition = next.position;
+          acceleration += (next.velocity - setpointVelocity) / dt;
           setpointVelocity = next.velocity;
         }
         velocityTarget = setpointVelocity;
@@ -333,7 +337,7 @@ public class MotorIOSim implements MotorIO {
         dt,
         gains.kS() * Math.signum(velocityTarget)
             + gains.kV() * velocityTarget
-            + gains.kA() * command.acceleration()
+            + gains.kA() * acceleration
             + gains.gravity(position)
             + command.feedforward());
     appliedVolts = toVolts(command.output(), output, battery);
