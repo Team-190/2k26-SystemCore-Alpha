@@ -42,6 +42,9 @@ public final class DifferentialControl<AvgUnit extends Unit, DiffUnit extends Un
 
   @Getter private Setpoint<AvgUnit> averageGoal;
   @Getter private Setpoint<DiffUnit> differenceGoal;
+  // The goals a measure is written to, so a setpoint a caller passed in is never changed
+  private final Setpoint<AvgUnit> ownAverageGoal;
+  private final Setpoint<DiffUnit> ownDifferenceGoal;
   @Getter private Feedforward averageFeedforward;
   @Getter private Feedforward differenceFeedforward;
   @Getter @Setter private GainSlot averageSlot = GainSlot.ZERO;
@@ -82,6 +85,8 @@ public final class DifferentialControl<AvgUnit extends Unit, DiffUnit extends Un
         Objects.requireNonNull(differenceConversion, "differenceConversion");
     this.averageGoal = Objects.requireNonNull(averageGoal, "averageGoal");
     this.differenceGoal = Objects.requireNonNull(differenceGoal, "differenceGoal");
+    this.ownAverageGoal = averageGoal.copyAt(averageGoal.getSetpoint());
+    this.ownDifferenceGoal = differenceGoal.copyAt(differenceGoal.getSetpoint());
     this.averageTolerance = Objects.requireNonNull(averageTolerance, "averageTolerance");
     this.differenceTolerance = Objects.requireNonNull(differenceTolerance, "differenceTolerance");
     this.averageMeasurement = Objects.requireNonNull(averageMeasurement, "averageMeasurement");
@@ -166,7 +171,8 @@ public final class DifferentialControl<AvgUnit extends Unit, DiffUnit extends Un
 
   /** Sets the average goal preserving the current feedforward and output type. */
   public void setAverageGoal(Measure<AvgUnit> goal) {
-    averageGoal.setSetpoint(goal);
+    ownAverageGoal.setSetpoint(goal);
+    averageGoal = ownAverageGoal;
     core.activate(this);
   }
 
@@ -187,7 +193,8 @@ public final class DifferentialControl<AvgUnit extends Unit, DiffUnit extends Un
 
   /** Sets the difference goal preserving the current feedforward and output type. */
   public void setDifferenceGoal(Measure<DiffUnit> goal) {
-    differenceGoal.setSetpoint(goal);
+    ownDifferenceGoal.setSetpoint(goal);
+    differenceGoal = ownDifferenceGoal;
     core.activate(this);
   }
 
@@ -209,8 +216,10 @@ public final class DifferentialControl<AvgUnit extends Unit, DiffUnit extends Un
 
   /** Sets both average and difference goals, keeping the feedforwards. */
   public void setGoals(Measure<AvgUnit> average, Measure<DiffUnit> difference) {
-    averageGoal.setSetpoint(average);
-    differenceGoal.setSetpoint(difference);
+    ownAverageGoal.setSetpoint(average);
+    ownDifferenceGoal.setSetpoint(difference);
+    averageGoal = ownAverageGoal;
+    differenceGoal = ownDifferenceGoal;
     core.activate(this);
   }
 

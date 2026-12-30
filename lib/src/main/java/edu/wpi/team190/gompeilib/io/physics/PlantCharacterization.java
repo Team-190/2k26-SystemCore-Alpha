@@ -57,8 +57,8 @@ public final class PlantCharacterization<U extends Unit> {
     kS = builder.kS;
     kV = builder.kV;
     kA = builder.kA;
-    kG = builder.kG;
     gravityType = builder.gravityType;
+    kG = gravityType == GravityType.NONE ? 0.0 : builder.kG;
     if (kS < 0 || !Double.isFinite(kS)) {
       throw new IllegalArgumentException("kS must be non-negative and finite, was " + kS);
     }
@@ -334,7 +334,11 @@ public final class PlantCharacterization<U extends Unit> {
    * @return 1 for a constant load, or the cosine of the position
    */
   public double gravityFactor(double radians) {
-    return gravityType == GravityType.COSINE ? Math.cos(radians) : 1.0;
+    return switch (gravityType) {
+      case NONE -> 0.0;
+      case CONSTANT -> 1.0;
+      case COSINE -> Math.cos(radians);
+    };
   }
 
   @Override

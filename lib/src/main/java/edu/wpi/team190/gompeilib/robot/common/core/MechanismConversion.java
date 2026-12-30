@@ -72,6 +72,30 @@ public final class MechanismConversion<P extends Unit, V extends Unit, A extends
     return new MechanismConversion<>(Meters, MetersPerSecond, MetersPerSecondPerSecond, meters);
   }
 
+  /**
+   * Returns a position in the mechanism's own unit, whatever unit it was given in, so everything
+   * logged about it shares one unit.
+   *
+   * @param position the position
+   * @return the same position in the mechanism's unit
+   */
+  // ofBaseUnits returns the unit's own measure type, which is a Measure of that unit
+  @SuppressWarnings("unchecked")
+  public Measure<P> inPositionUnit(Measure<P> position) {
+    return (Measure<P>) positionUnit.ofBaseUnits(position.baseUnitMagnitude());
+  }
+
+  /**
+   * Returns a velocity in the mechanism's own unit, whatever unit it was given in.
+   *
+   * @param velocity the velocity
+   * @return the same velocity in the mechanism's unit
+   */
+  @SuppressWarnings("unchecked")
+  public Measure<V> inVelocityUnit(Measure<V> velocity) {
+    return (Measure<V>) velocityUnit.ofBaseUnits(velocity.baseUnitMagnitude());
+  }
+
   public Angle toMotorPosition(Measure<P> position) {
     return Radians.of(position.baseUnitMagnitude() / baseUnitsPerRadian);
   }

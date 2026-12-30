@@ -31,4 +31,22 @@ public enum MotorControlMode {
   PROFILED_POSITION_CURRENT,
   PROFILED_VELOCITY_CURRENT,
   EXPONENTIAL_PROFILED_POSITION_CURRENT;
+
+  /**
+   * Returns whether this mode closes the loop on position.
+   *
+   * @return true for position modes, profiled or not
+   */
+  public boolean isPosition() {
+    return name().contains("POSITION");
+  }
+
+  /**
+   * Returns whether this mode closes the loop on velocity.
+   *
+   * @return true for velocity modes, profiled or not
+   */
+  public boolean isVelocity() {
+    return name().contains("VELOCITY");
+  }
 }

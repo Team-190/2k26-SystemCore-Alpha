@@ -84,8 +84,8 @@ public final class CharacterizationConfig<U extends Unit> {
    * @param stepOutput the output the dynamic legs step to
    * @param quasistaticTimeout the longest a quasistatic leg runs
    * @param dynamicTimeout the longest a dynamic leg runs
-   * @param settleTime how long to wait at zero output between legs, or null for {@link
-   *     #DEFAULT_SETTLE_TIME}
+   * @param settleTime how long every mechanism must stay stopped, at zero output, before the next
+   *     leg, or null for {@link #DEFAULT_SETTLE_TIME}; the time it takes to stop isn't counted
    * @param legs which legs run, or null for all four
    */
   @Builder(setterPrefix = "with")

@@ -439,6 +439,34 @@ public class MotorIOSimTest extends GompeiLibTestBase {
   }
 
   @Test
+  public void testProfiledPositionFeedsForwardTheProfilesAcceleration() {
+    MotorIOSim motor =
+        motor(
+            config()
+                .withSlot(
+                    GainSlot.ZERO, SlotConfig.position(TestGains.position(0, 0, 0, 0, 0, 0.5, 0)))
+                .withMotionProfile(
+                    new MotionProfileConfig(
+                        RotationsPerSecond.of(2.0),
+                        RotationsPerSecondPerSecond.of(4.0),
+                        RotationsPerSecondCubed.of(0.0),
+                        VoltsPerRotationPerSecond.ofNative(0.0),
+                        VoltsPerRotationPerSecondSquared.ofNative(0.0)))
+                .build());
+    motor.setControl(new PositionRequest.ProfiledPositionVoltage(Rotations.of(2.0)));
+
+    // Speeds up for 0.5 s, cruises for 0.5 s, then slows down for 0.5 s
+    run(motor, loopsFor(0.25));
+    assertEquals(0.5 * 4.0, telemetry.closedLoop.closedLoopFeedforward, 1e-6);
+    run(motor, loopsFor(0.5));
+    assertEquals(0.0, telemetry.closedLoop.closedLoopFeedforward, 1e-6);
+    run(motor, loopsFor(0.5));
+    assertEquals(-0.5 * 4.0, telemetry.closedLoop.closedLoopFeedforward, 1e-6);
+    run(motor, loopsFor(0.5));
+    assertEquals(0.0, telemetry.closedLoop.closedLoopFeedforward, 1e-6);
+  }
+
+  @Test
   public void testProfilesWithoutConstraintsJumpToTheTarget() {
     MotorIOSim motor = motor(config().build());
 
@@ -696,6 +724,12 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     // The gravity type travels with the slot's gains.
     assertEquals(1.0, telemetry.closedLoop.closedLoopFeedforward, 1e-3);
 
+    motor.updateGains(
+        SlotConfig.position(TestGains.position(3.0, 0, 0, 0, 0, 0, 1.0), GravityType.NONE),
+        GainSlot.ZERO);
+    runOneStep(motor);
+    assertEquals(0.0, telemetry.closedLoop.closedLoopFeedforward, 1e-9);
+
     motor.updateGains(SlotConfig.position(TestGains.positionKP(2.0)), GainSlot.TWO);
     motor.setControl(
         new PositionRequest.PositionVoltage(
@@ -875,6 +909,10 @@ public class MotorIOSimTest extends GompeiLibTestBase {
     limited.setControl(new OpenLoopRequest.CurrentOutput(Amps.of(40.0)));
     run(limited, 1);
     assertEquals(0.0, telemetry.output.appliedVoltage.in(Volts), 1e-9);
+
+    limited.updateTorqueCurrentLimits(TorqueCurrentLimits.symmetric(Amps.of(40.0)));
+    run(limited, 1);
+    assertTrue(telemetry.output.appliedVoltage.in(Volts) > 0.0);
   }
 
   @Test

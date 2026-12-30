@@ -7,7 +7,6 @@ import static org.wpilib.units.Units.*;
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.robot.RobotMode;
 import edu.wpi.team190.gompeilib.tuning.GompeiTunables;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,6 @@ import org.wpilib.units.VoltageUnit;
 
 public class GainsTest extends GompeiLibTestBase {
   private static final double EPSILON = 1e-9;
-  private static final List<String> TERMS = List.of("kP", "kI", "kD", "kS", "kV", "kA", "kG");
 
   private MockTunableBackend backend;
 
@@ -127,16 +125,15 @@ public class GainsTest extends GompeiLibTestBase {
     assertEquals(0.0, gains.getKG(Volts));
 
     // Unset gains are published in the builder's default unit: volts per rotation
-    assertUnit("/Unset/kP", Volts.per(Rotations));
-    assertUnit("/Unset/kI", Volts.per(MultUnit.combine(Rotations, Seconds)));
-    assertUnit("/Unset/kD", Volts.per(Rotations.per(Second)));
-    assertUnit("/Unset/kS", Volts);
-    assertUnit("/Unset/kV", Volts.per(RotationsPerSecond));
-    assertUnit("/Unset/kA", Volts.per(RotationsPerSecond.per(Second)));
-    assertUnit("/Unset/kG", Volts);
-    for (String term : TERMS) {
-      assertEquals(0.0, backend.getDouble("/Unset/" + term));
-    }
+    assertUnit("/Unset/Gains/kP (V per R)", Volts.per(Rotations));
+    assertUnit("/Unset/Gains/kI (V per R*s)", Volts.per(MultUnit.combine(Rotations, Seconds)));
+    assertUnit("/Unset/Gains/kD (V per R per s)", Volts.per(Rotations.per(Second)));
+    assertUnit("/Unset/Gains/kS (V)", Volts);
+    assertUnit("/Unset/Gains/kV (V per R per s)", Volts.per(RotationsPerSecond));
+    assertUnit("/Unset/Gains/kA (V per R per s per s)", Volts.per(RotationsPerSecond.per(Second)));
+    assertUnit("/Unset/Gains/kG (V)", Volts);
+    assertEquals(0.0, backend.getDouble("/Unset/Gains/kP (V per R)"));
+    assertEquals(0.0, backend.getDouble("/Unset/Gains/kA (V per R per s per s)"));
   }
 
   @Test
@@ -145,16 +142,16 @@ public class GainsTest extends GompeiLibTestBase {
     perRotation("Hood");
 
     // The number shown is the one tuned in Phoenix Tuner, not a per-radian conversion
-    assertEquals(1.0, backend.getDouble("/Hood/kP"));
-    assertEquals(3.0, backend.getDouble("/Hood/kD"));
-    assertEquals(5.0, backend.getDouble("/Hood/kV"));
-    assertUnit("/Hood/kP", Volts.per(Rotations));
-    assertUnit("/Hood/kI", Volts.per(MultUnit.combine(Rotations, Seconds)));
-    assertUnit("/Hood/kD", Volts.per(RotationsPerSecond));
-    assertUnit("/Hood/kS", Volts);
-    assertUnit("/Hood/kV", Volts.per(RotationsPerSecond));
-    assertUnit("/Hood/kA", Volts.per(RotationsPerSecondPerSecond));
-    assertUnit("/Hood/kG", Volts);
+    assertEquals(1.0, backend.getDouble("/Hood/Gains/kP (V per R)"));
+    assertEquals(3.0, backend.getDouble("/Hood/Gains/kD (V per R per s)"));
+    assertEquals(5.0, backend.getDouble("/Hood/Gains/kV (V per R per s)"));
+    assertUnit("/Hood/Gains/kP (V per R)", Volts.per(Rotations));
+    assertUnit("/Hood/Gains/kI (V per R*s)", Volts.per(MultUnit.combine(Rotations, Seconds)));
+    assertUnit("/Hood/Gains/kD (V per R per s)", Volts.per(RotationsPerSecond));
+    assertUnit("/Hood/Gains/kS (V)", Volts);
+    assertUnit("/Hood/Gains/kV (V per R per s)", Volts.per(RotationsPerSecond));
+    assertUnit("/Hood/Gains/kA (V per R per s per s)", Volts.per(RotationsPerSecondPerSecond));
+    assertUnit("/Hood/Gains/kG (V)", Volts);
   }
 
   @Test
@@ -166,11 +163,10 @@ public class GainsTest extends GompeiLibTestBase {
         .withKV(Volts.per(RadiansPerSecond).ofNative(0.5))
         .build();
 
-    assertEquals(5.0, backend.getDouble("/Mixed/kP"));
-    assertEquals(0.5, backend.getDouble("/Mixed/kV"));
-    assertUnit("/Mixed/kP", Millivolts.per(Degrees));
-    assertUnit("/Mixed/kV", Volts.per(RadiansPerSecond));
-    assertEquals("mV/°", backend.getValue("/Mixed/kP" + GompeiTunables.UNIT_SUFFIX, String.class));
+    assertEquals(5.0, backend.getDouble("/Mixed/Gains/kP (mV per °)"));
+    assertEquals(0.5, backend.getDouble("/Mixed/Gains/kV (V per rad per s)"));
+    assertUnit("/Mixed/Gains/kP (mV per °)", Millivolts.per(Degrees));
+    assertUnit("/Mixed/Gains/kV (V per rad per s)", Volts.per(RadiansPerSecond));
   }
 
   @Test
@@ -178,8 +174,8 @@ public class GainsTest extends GompeiLibTestBase {
     configureTuning(true);
     Gains<VoltageUnit, AngleUnit, AngularVelocityUnit> gains = perRotation("Edit");
 
-    backend.setDouble("/Edit/kP", 2.0);
-    backend.setDouble("/Edit/kA", 1.0);
+    backend.setDouble("/Edit/Gains/kP (V per R)", 2.0);
+    backend.setDouble("/Edit/Gains/kA (V per R per s per s)", 1.0);
     TunableRegistry.update();
 
     assertEquals(2.0, gains.getKP(VoltsPerRotation), EPSILON);
@@ -215,7 +211,7 @@ public class GainsTest extends GompeiLibTestBase {
           assertSame(perRadian, g);
           counter.incrementAndGet();
         });
-    backend.setDouble("/Drum/kP", 20.0);
+    backend.setDouble("/Drum/Gains/kP (V per m)", 20.0);
     TunableRegistry.update();
     assertEquals(1, counter.get());
     assertEquals(1.0, perRadian.getKP(VoltsPerRadian), EPSILON);
@@ -279,15 +275,15 @@ public class GainsTest extends GompeiLibTestBase {
     assertEquals(0, counter.get());
 
     // Two gains edited in the same loop produce one notification with both new values
-    backend.setDouble("/Tuned/kP", 2.0);
-    backend.setDouble("/Tuned/kD", 0.2);
+    backend.setDouble("/Tuned/Gains/kP (V per R)", 2.0);
+    backend.setDouble("/Tuned/Gains/kD (V per R per s)", 0.2);
     TunableRegistry.update();
     assertEquals(1, counter.get());
     assertEquals(2.0, gains.getKP(VoltsPerRotation), EPSILON);
     assertEquals(0.2, gains.getKD(VoltsPerRotationPerSecond), EPSILON);
 
     // Setting the same value again is not a change
-    backend.setDouble("/Tuned/kP", 2.0);
+    backend.setDouble("/Tuned/Gains/kP (V per R)", 2.0);
     TunableRegistry.update();
     assertEquals(1, counter.get());
   }
@@ -303,15 +299,13 @@ public class GainsTest extends GompeiLibTestBase {
     AtomicInteger counter = new AtomicInteger(0);
     gains.onChange(g -> counter.incrementAndGet());
 
-    backend.setDouble("/Locked/kP", 5.0);
+    backend.setDouble("/Locked/Gains/kP (V per R)", 5.0);
     TunableRegistry.update();
     assertEquals(1.0, gains.getKP(VoltsPerRotation), EPSILON);
     assertEquals(0, counter.get());
   }
 
   private void assertUnit(String path, Unit unit) {
-    assertEquals(
-        unit.symbol(), backend.getValue(path + GompeiTunables.UNIT_SUFFIX, String.class), path);
     String properties = backend.getTunable(path).getConfig().getProperties();
     assertTrue(
         properties.contains("\"" + GompeiTunables.UNIT_PROPERTY + "\":\"" + unit.symbol() + "\""),

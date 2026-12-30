@@ -38,10 +38,10 @@ public interface Characterizable extends Mechanism {
   /**
    * Returns how gravity loads the mechanism.
    *
-   * @return the gravity type, or empty if gravity doesn't load it
+   * @return the gravity type, {@link GravityType#NONE} by default
    */
-  default Optional<GravityType> characterizationGravity() {
-    return Optional.empty();
+  default GravityType characterizationGravity() {
+    return GravityType.NONE;
   }
 
   /**

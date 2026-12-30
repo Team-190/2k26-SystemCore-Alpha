@@ -170,8 +170,8 @@ public final class SwerveDriveCommands {
     }
 
     @Override
-    public Optional<GravityType> gravity() {
-      return Optional.empty();
+    public GravityType gravity() {
+      return GravityType.NONE;
     }
 
     @Override

@@ -299,11 +299,11 @@ public class V3_HorseShooter extends SubsystemBase {
   }
 
   public Command incrementFlywheelVelocity() {
-    return Commands.runOnce(flywheel.getVelocityGoal()::increment);
+    return Commands.runOnce(() -> flywheel.getVelocityGoal().increment());
   }
 
   public Command decrementFlywheelVelocity() {
-    return Commands.runOnce(flywheel.getVelocityGoal()::decrement);
+    return Commands.runOnce(() -> flywheel.getVelocityGoal().decrement());
   }
 
   public Command incrementHoodAngle() {

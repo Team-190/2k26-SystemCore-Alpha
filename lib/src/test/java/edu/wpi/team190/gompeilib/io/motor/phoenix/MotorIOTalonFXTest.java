@@ -13,6 +13,7 @@ import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.SlotConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfigurator;
+import com.ctre.phoenix6.configs.TorqueCurrentConfigs;
 import com.ctre.phoenix6.controls.ControlRequest;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -29,6 +30,7 @@ import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorSignal;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorSignalGroup;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
+import edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorControlMode;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetryTest;
@@ -292,6 +294,15 @@ public class MotorIOTalonFXTest extends GompeiLibTestBase {
           verify(configurator).apply(limits.capture());
           assertFalse(limits.getValue().SupplyCurrentLimitEnable);
           assertEquals(30.0, limits.getValue().StatorCurrentLimit);
+
+          when(configurator.apply(any(TorqueCurrentConfigs.class)))
+              .thenReturn(StatusCode.ConfigFailed, StatusCode.OK);
+          io.updateTorqueCurrentLimits(new TorqueCurrentLimits(Amps.of(60.0), Amps.of(0.0)));
+          ArgumentCaptor<TorqueCurrentConfigs> torque =
+              ArgumentCaptor.forClass(TorqueCurrentConfigs.class);
+          verify(configurator, times(2)).apply(torque.capture());
+          assertEquals(60.0, torque.getValue().PeakForwardTorqueCurrent);
+          assertEquals(0.0, torque.getValue().PeakReverseTorqueCurrent);
         });
   }
 

@@ -3,9 +3,11 @@ package edu.wpi.team190.gompeilib.characterization;
 import static org.wpilib.units.Units.*;
 
 import edu.wpi.team190.gompeilib.characterization.CharacterizationConfig.Leg;
+import edu.wpi.team190.gompeilib.characterization.DerivedAcceleration.SampleTime;
 import edu.wpi.team190.gompeilib.characterization.FeedforwardFit.Result;
 import edu.wpi.team190.gompeilib.characterization.FeedforwardFit.Sample;
 import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
+import edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.outputs.MotorRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
@@ -17,6 +19,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
@@ -37,6 +40,12 @@ import org.wpilib.units.measure.Time;
  * edu.wpi.team190.gompeilib.io.physics.PlantCharacterization} and gains to paste into the
  * mechanism's constants. The values are also logged under {@code <topic>/Characterization}.
  *
+ * <p>Every leg starts from rest: the routine waits at zero output until all the mechanisms have
+ * stayed stopped for the settle time, however long they take to coast down. A torque-current
+ * routine also widens a one-sided {@link
+ * edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits} to be symmetric while it runs, so
+ * a mechanism that normally can't be driven one way is still measured both ways.
+ *
  * <p>A leg ends when it times out, or, for a mechanism with a {@link CharacterizationConstraint},
  * when any mechanism nears the travel limit in its direction. A leg that starts inside that margin
  * is skipped. The routine logs each leg's state in WPILib SysId's format, so a log can still be
@@ -45,6 +54,9 @@ import org.wpilib.units.measure.Time;
  * @param <U> the output unit
  */
 public final class CharacterizationRoutine<U extends Unit> {
+  /** A mechanism slower than this, in radians per second at its gearbox output, is stopped. */
+  public static final double STOPPED_VELOCITY = 0.05;
+
   /** Why a leg ended. */
   public enum EndReason {
     /** A mechanism reached the travel limit in the leg's direction. */
@@ -74,6 +86,15 @@ public final class CharacterizationRoutine<U extends Unit> {
     void idle();
 
     /**
+     * Lets torque current reach its larger peak in both directions, until {@link
+     * #restoreTorqueLimits()}. Does nothing by default, for a target whose limits are symmetric.
+     */
+    default void widenTorqueLimits() {}
+
+    /** Puts the configured torque-current limits back. */
+    default void restoreTorqueLimits() {}
+
+    /**
      * Applies an open-loop output.
      *
      * @param output the output
@@ -99,9 +120,9 @@ public final class CharacterizationRoutine<U extends Unit> {
     /**
      * Returns how gravity loads the target.
      *
-     * @return the gravity type, or empty if gravity doesn't load it
+     * @return the gravity type, {@link GravityType#NONE} if gravity doesn't load it
      */
-    Optional<GravityType> gravity();
+    GravityType gravity();
 
     /**
      * Returns how far the target travels per radian of its rotation, so the report prints gains per
@@ -118,7 +139,7 @@ public final class CharacterizationRoutine<U extends Unit> {
    * @param core the mechanism
    * @param request how an output becomes a request to the motors
    * @param constraint the travel the mechanism must stay inside, or empty for a continuous one
-   * @param gravity how gravity loads the mechanism, or empty if it doesn't
+   * @param gravity how gravity loads the mechanism
    * @param distancePerRadian the mechanism's travel per radian, or empty for an angular mechanism
    * @param <U> the output unit
    */
@@ -126,7 +147,7 @@ public final class CharacterizationRoutine<U extends Unit> {
       MechanismCore core,
       Function<Measure<U>, MotorRequest> request,
       Optional<CharacterizationConstraint<?>> constraint,
-      Optional<GravityType> gravity,
+      GravityType gravity,
       Optional<Distance> distancePerRadian)
       implements Target<U> {
     public MechanismTarget {
@@ -145,6 +166,22 @@ public final class CharacterizationRoutine<U extends Unit> {
     @Override
     public void idle() {
       core.idle();
+    }
+
+    @Override
+    public void widenTorqueLimits() {
+      TorqueCurrentLimits configured = core.getMotors().configuredTorqueCurrentLimits();
+      if (!configured.equals(configured.widened())) {
+        core.getMotors().updateTorqueCurrentLimits(configured.widened());
+      }
+    }
+
+    @Override
+    public void restoreTorqueLimits() {
+      TorqueCurrentLimits configured = core.getMotors().configuredTorqueCurrentLimits();
+      if (!configured.equals(configured.widened())) {
+        core.getMotors().updateTorqueCurrentLimits(configured);
+      }
     }
 
     @Override
@@ -168,6 +205,9 @@ public final class CharacterizationRoutine<U extends Unit> {
   private final List<Target<U>> targets;
   private final OutputType effort;
   private final List<List<Sample>> samples = new ArrayList<>();
+  // Only for DerivedAcceleration: when each sample was taken, shared by every target
+  private final List<SampleTime> sampleTimes = new ArrayList<>();
+  private int legCount = 0;
 
   /**
    * Creates a routine.
@@ -218,7 +258,8 @@ public final class CharacterizationRoutine<U extends Unit> {
 
   /**
    * Returns the full routine: idle every target and forget earlier samples, run each configured leg
-   * in order with the settle time between them, then fit every target and print the report.
+   * in order from rest, then fit every target and print the report. The targets' torque-current
+   * limits are put back however the command ends.
    *
    * @return the command
    */
@@ -228,26 +269,41 @@ public final class CharacterizationRoutine<U extends Unit> {
         Commands.runOnce(
             () -> {
               samples.forEach(List::clear);
+              sampleTimes.clear();
               targets.forEach(Target::idle);
+              // Idling leaves the last request standing, so replace it or the targets never stop
+              Measure<U> zero = output(0);
+              targets.forEach(target -> target.drive(zero));
+              if (effort == OutputType.CURRENT) {
+                targets.forEach(Target::widenTorqueLimits);
+              }
             }));
+    commands.add(new SettleCommand(() -> Seconds.of(0)));
     boolean first = true;
     for (Leg leg : Leg.values()) {
       if (!config.getLegs().contains(leg)) {
         continue;
       }
       if (!first) {
-        commands.add(Commands.defer(() -> Commands.waitTime(config.settleTime().get()), Set.of()));
+        commands.add(new SettleCommand(() -> config.settleTime().get()));
       }
       first = false;
       commands.add(leg(leg));
     }
     commands.add(Commands.defer(() -> Commands.print(report()), Set.of()));
-    return Commands.sequence(commands.toArray(Command[]::new)).withName("Characterization");
+    return Commands.sequence(commands.toArray(Command[]::new))
+        .finallyDo(
+            () -> {
+              if (effort == OutputType.CURRENT) {
+                targets.forEach(Target::restoreTorqueLimits);
+              }
+            })
+        .withName("Characterization");
   }
 
   /**
-   * Returns a single leg. It doesn't idle the targets or forget earlier samples; {@link #command()}
-   * does.
+   * Returns a single leg. It doesn't idle the targets, wait for them to stop, widen their torque
+   * limits or forget earlier samples; {@link #command()} does.
    *
    * @param leg the leg
    * @return the command
@@ -267,14 +323,17 @@ public final class CharacterizationRoutine<U extends Unit> {
   }
 
   /**
-   * Fits a target's samples so far.
+   * Fits a target's samples so far. For now the acceleration it fits is derived from velocity, not
+   * the one the motors report; {@link DerivedAcceleration} says why, and how to switch back.
    *
    * @param target the target's index
    * @return the fit
    * @throws IllegalArgumentException if the samples can't support a fit
    */
   public Result fit(int target) {
-    return FeedforwardFit.fit(samples.get(target), targets.get(target).gravity());
+    return FeedforwardFit.fit(
+        DerivedAcceleration.derive(samples.get(target), sampleTimes),
+        targets.get(target).gravity());
   }
 
   /**
@@ -336,7 +395,7 @@ public final class CharacterizationRoutine<U extends Unit> {
     }
 
     double rotation = 2 * Math.PI;
-    boolean gravity = result.gravity().isPresent();
+    boolean gravity = result.gravity() != GravityType.NONE;
     text.append("Plant:\n")
         .append("PlantCharacterization.")
         .append(voltage ? "voltage()" : "current()")
@@ -350,9 +409,7 @@ public final class CharacterizationRoutine<U extends Unit> {
         result.kV().value() * rotation,
         result.kA().value() * rotation,
         gravity);
-    if (gravity) {
-      text.append("    .withGravityType(GravityType.").append(result.gravity().get()).append(")\n");
-    }
+    text.append("    .withGravityType(GravityType.").append(result.gravity()).append(")\n");
     text.append("    .build()\n");
 
     text.append("Gains:\n");
@@ -421,6 +478,42 @@ public final class CharacterizationRoutine<U extends Unit> {
     };
   }
 
+  /** Waits, at whatever output was last sent, for every target to stay stopped for a while. */
+  private final class SettleCommand extends Command {
+    private final Supplier<Time> settleTime;
+    private final Timer stopped = new Timer();
+    private Time required;
+
+    private SettleCommand(Supplier<Time> settleTime) {
+      this.settleTime = settleTime;
+      addRequirements(subsystem);
+      setName("characterize-settle-" + subsystem.getName());
+    }
+
+    private boolean allStopped() {
+      return targets.stream()
+          .allMatch(target -> Math.abs(target.sample(effort).velocity()) < STOPPED_VELOCITY);
+    }
+
+    @Override
+    public void initialize() {
+      required = settleTime.get();
+      stopped.restart();
+    }
+
+    @Override
+    public void execute() {
+      if (!allStopped()) {
+        stopped.restart();
+      }
+    }
+
+    @Override
+    public boolean isFinished() {
+      return allStopped() && stopped.hasElapsed(required);
+    }
+  }
+
   private final class LegCommand extends Command {
     private final Leg leg;
     private final SysIdRoutineLog.State state;
@@ -460,6 +553,7 @@ public final class CharacterizationRoutine<U extends Unit> {
       rampRate = config.rampRate().get().baseUnitMagnitude();
       stepOutput = config.stepOutput().get().baseUnitMagnitude();
       timeout = config.timeout(leg);
+      legCount++;
       timer.restart();
     }
 
@@ -471,6 +565,7 @@ public final class CharacterizationRoutine<U extends Unit> {
       for (int i = 0; i < targets.size(); i++) {
         samples.get(i).add(targets.get(i).sample(effort));
       }
+      sampleTimes.add(new SampleTime(legCount, timer.get()));
       Measure<U> output =
           output(sign * (leg.isQuasistatic() ? timer.get() * rampRate : stepOutput));
       targets.forEach(target -> target.drive(output));

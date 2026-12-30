@@ -6,7 +6,6 @@ import static org.wpilib.units.Units.*;
 
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.characterization.CharacterizationConfig.Leg;
-import edu.wpi.team190.gompeilib.tuning.GompeiTunables;
 import java.util.EnumSet;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
@@ -116,24 +115,21 @@ public class CharacterizationConfigTest extends GompeiLibTestBase {
   @Test
   public void testPublishesTunablesUnderThePrefix() {
     CharacterizationConfig<VoltageUnit> config = voltage().withPrefix("Published").build();
-    assertNotNull(backend.getTunable("/Published/Ramp Rate"));
-    assertNotNull(backend.getTunable("/Published/Step Output"));
-    assertNotNull(backend.getTunable("/Published/Quasistatic Timeout"));
-    assertNotNull(backend.getTunable("/Published/Dynamic Timeout"));
-    assertNotNull(backend.getTunable("/Published/Settle Time"));
+    assertNotNull(backend.getTunable("/Published/Ramp Rate (V per s)"));
+    assertNotNull(backend.getTunable("/Published/Step Output (V)"));
+    assertNotNull(backend.getTunable("/Published/Quasistatic Timeout (s)"));
+    assertNotNull(backend.getTunable("/Published/Dynamic Timeout (s)"));
+    assertNotNull(backend.getTunable("/Published/Settle Time (s)"));
 
-    backend.setDouble("/Published/Step Output", 6);
+    backend.setDouble("/Published/Step Output (V)", 6);
     TunableRegistry.update();
     assertEquals(6, config.stepOutput().get().in(Volts), 1e-9);
-    assertEquals(
-        Volts.symbol(),
-        backend.getValue("/Published/Step Output" + GompeiTunables.UNIT_SUFFIX, String.class));
   }
 
   @Test
   public void testUnpublishedWithoutAPrefix() {
     voltage().build();
-    assertThrows(IllegalArgumentException.class, () -> backend.getTunable("/Step Output"));
+    assertThrows(IllegalArgumentException.class, () -> backend.getTunable("/Step Output (V)"));
   }
 
   @Test

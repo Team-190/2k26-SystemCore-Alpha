@@ -5,6 +5,11 @@ import static org.wpilib.units.Units.*;
 
 import org.junit.jupiter.api.Test;
 import org.littletonrobotics.junction.LogTable;
+import org.wpilib.math.geometry.Pose3d;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.geometry.Translation2d;
+import org.wpilib.math.geometry.Translation3d;
 
 public class MonocularCameraTelemetryTest {
   @Test
@@ -41,9 +46,6 @@ public class MonocularCameraTelemetryTest {
     logged.frameDecodeStatus = FrameDecodeStatus.STALE;
     logged.frameIndex = 1234;
     logged.frameTimestamp = Seconds.of(12.5);
-    logged.frames = new byte[][] {{1, 2, 3}, {}, {(byte) 0xff}};
-    logged.receiveTimestamps = new double[] {1.0, 1.02, 1.04};
-    logged.pipelineIndices = new int[] {0, 0, 2};
 
     LogTable table = new LogTable(0);
     logged.toLog(table);
@@ -54,12 +56,61 @@ public class MonocularCameraTelemetryTest {
     assertEquals(FrameDecodeStatus.STALE, replayed.frameDecodeStatus);
     assertEquals(1234, replayed.frameIndex);
     assertEquals(12.5, replayed.frameTimestamp.in(Seconds), 1e-9);
-    assertEquals(3, replayed.frames.length);
-    for (int i = 0; i < 3; i++) {
-      assertArrayEquals(logged.frames[i], replayed.frames[i]);
-    }
-    assertArrayEquals(logged.receiveTimestamps, replayed.receiveTimestamps);
-    assertArrayEquals(logged.pipelineIndices, replayed.pipelineIndices);
+  }
+
+  @Test
+  public void testFramesRoundTripThroughTheLog() {
+    TargetCorners corners =
+        new TargetCorners(
+            new Translation2d(1, 2),
+            new Translation2d(3, 4),
+            new Translation2d(5, 6),
+            new Translation2d(7, 8));
+    Pose3d pose = new Pose3d(4, 2, 0.5, new Rotation3d(0, 0, 1));
+    MonocularCameraObservations observed =
+        new MonocularCameraObservations(
+            new FrameObservation[] {
+              new FrameObservation(1, 9.98, 0.02, 0, PipelineType.FIDUCIAL, true, pose),
+              new FrameObservation(2, 10.0, 0.02, 1, PipelineType.OBJECT_DETECTION, false, pose)
+            },
+            new FiducialObservation[] {
+              new FiducialObservation(
+                  1,
+                  9.98,
+                  7,
+                  4,
+                  -1,
+                  0.5,
+                  0.12,
+                  new Transform3d(new Translation3d(3, -0.5, -0.25), Rotation3d.ZERO),
+                  Transform3d.ZERO,
+                  3.05,
+                  corners,
+                  0.4,
+                  2.5)
+            },
+            new PoseObservation[] {
+              new PoseObservation(
+                  1, 9.98, PoseSolver.MULTI_TAG, pose, 2, 3.2, 0.8, 1.5, 0, 0, 0.1, 0.2, 5)
+            },
+            new DetectionObservation[] {
+              new DetectionObservation(2, 10.0, 2, 0.9, -6, 2, 3, 14, corners)
+            },
+            new String[] {"fuel"});
+    MonocularCameraFramesAutoLogged logged = new MonocularCameraFramesAutoLogged();
+    logged.set(observed);
+
+    LogTable table = new LogTable(0);
+    logged.toLog(table);
+    MonocularCameraFramesAutoLogged replayed = new MonocularCameraFramesAutoLogged();
+    replayed.fromLog(table);
+
+    MonocularCameraObservations read = replayed.get();
+    assertArrayEquals(observed.frames(), read.frames());
+    assertArrayEquals(observed.fiducials(), read.fiducials());
+    assertArrayEquals(observed.poses(), read.poses());
+    assertArrayEquals(observed.detections(), read.detections());
+    assertArrayEquals(observed.detectionClassNames(), read.detectionClassNames());
   }
 
   @Test
@@ -126,6 +177,7 @@ public class MonocularCameraTelemetryTest {
   public void testContainerHoldsEveryGroup() {
     MonocularCameraTelemetry telemetry = new MonocularCameraTelemetry();
     assertNotNull(telemetry.status);
+    assertNotNull(telemetry.frames);
     assertNotNull(telemetry.pipeline);
     assertNotNull(telemetry.timing);
     assertNotNull(telemetry.identity);

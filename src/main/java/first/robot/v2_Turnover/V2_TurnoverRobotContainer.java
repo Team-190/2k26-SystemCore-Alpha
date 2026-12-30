@@ -113,7 +113,7 @@ public class V2_TurnoverRobotContainer implements RobotContainer {
 
     if (Constants.getMode() != RobotMode.REPLAY) {
       switch (RobotConfig.ROBOT) {
-        case V2_Turnover:
+        case V2_TURNOVER:
           drive =
               new SwerveDrive(
                   V2_TurnoverConstants.DRIVE_CONSTANTS,
@@ -167,7 +167,7 @@ public class V2_TurnoverRobotContainer implements RobotContainer {
           leds = new V2_TurnoverCANdle(new LEDIOCANdle(V2_TurnoverCANdleConstants.LED_CONFIG));
           break;
 
-        case V2_Turnover_SIM:
+        case V2_TURNOVER_SIM:
           drive =
               new SwerveDrive(
                   V2_TurnoverConstants.DRIVE_CONSTANTS,

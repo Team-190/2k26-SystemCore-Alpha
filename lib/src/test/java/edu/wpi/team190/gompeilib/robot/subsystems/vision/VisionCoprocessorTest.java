@@ -10,7 +10,6 @@ import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.io.camera.coprocessor.config.CoprocessorConfig;
 import edu.wpi.team190.gompeilib.io.camera.coprocessor.inputs.CoprocessorTelemetry;
 import edu.wpi.team190.gompeilib.io.camera.coprocessor.interfaces.CoprocessorIO;
-import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraObservations;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraCapabilities;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraIO;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraIOFactory;
@@ -24,9 +23,7 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 
 public class VisionCoprocessorTest extends GompeiLibTestBase {
   private static final MonocularCameraIOFactory REPLAY_CAMERAS =
-      MonocularCameraIO.replayFactory(
-          (status, robotToCamera, pipelines) -> MonocularCameraObservations.EMPTY,
-          MonocularCameraCapabilities.NONE);
+      MonocularCameraIO.replayFactory(MonocularCameraCapabilities.NONE);
 
   /** A coprocessor that counts its reads and reports a settable connection */
   private static class CountingIO implements CoprocessorIO {

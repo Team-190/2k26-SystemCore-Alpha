@@ -179,7 +179,6 @@ public class V2_TurnoverShooter extends SubsystemBase {
       switch (shooterGoal) {
         case STOW:
           hood.setPositionGoal(hoodStowSetpoint);
-          hood.setPositionGoal(Radians.zero());
           flywheel.stop();
           if (RobotState.isAutonomous()) {
             turret.setFieldRelativeGoal(
@@ -187,20 +186,20 @@ public class V2_TurnoverShooter extends SubsystemBase {
           }
           break;
         case SCORE:
-          hood.setPositionGoal(hoodSetpoint);
           if (!staticShooterSupplier.getAsBoolean())
             turret.setFieldRelativeGoal(
                 AllianceFlipUtil.apply(FieldConstants.Hub.topCenterPoint.toTranslation2d()));
           else turret.setVoltageGoal(Volts.zero());
-          hood.setPositionGoal(V2_TurnoverRobotState.getHoodAngle());
+          hoodSetpoint.setSetpoint(V2_TurnoverRobotState.getHoodAngle());
+          hood.setPositionGoal(hoodSetpoint);
           flywheel.setVelocityGoal(V2_TurnoverRobotState.getFlywheelVelocity());
           break;
         case FEED:
-          hood.setPositionGoal(hoodSetpoint);
           if (!staticShooterSupplier.getAsBoolean())
             turret.setFieldRelativeGoal(V2_TurnoverRobotState.getFeedTranslation());
           else turret.setVoltageGoal(Volts.zero());
-          hood.setPositionGoal(V2_TurnoverRobotState.getHoodAngle());
+          hoodSetpoint.setSetpoint(V2_TurnoverRobotState.getHoodAngle());
+          hood.setPositionGoal(hoodSetpoint);
           flywheel.setVelocityGoal(V2_TurnoverRobotState.getFlywheelVelocity());
           break;
         case OVERRIDE_TURRET:
@@ -213,14 +212,14 @@ public class V2_TurnoverShooter extends SubsystemBase {
           flywheel.setVoltageGoal(overrideFlywheelVoltage);
           break;
         case FIXED_SHOTS:
-          hood.setPositionGoal(hoodSetpoint);
           turret.setPositionGoal(
               turret.angleToGoal(
                   AllianceFlipUtil.apply(FieldConstants.Hub.innerCenterPoint.toTranslation2d()),
                   new Pose2d(
                       AllianceFlipUtil.apply(fixedShotParameters.robotPosition()),
                       V2_TurnoverRobotState.getHubZonePose().getRotation())));
-          hood.setPositionGoal(fixedShotParameters.hoodAngle());
+          hoodSetpoint.setSetpoint(fixedShotParameters.hoodAngle());
+          hood.setPositionGoal(hoodSetpoint);
           flywheel.setVelocityGoal(fixedShotParameters.flywheelSpeed());
           break;
         case ZERO:
@@ -367,11 +366,11 @@ public class V2_TurnoverShooter extends SubsystemBase {
   }
 
   public Command incrementFlywheelVelocity() {
-    return Commands.runOnce(flywheel.getVelocityGoal()::increment);
+    return Commands.runOnce(() -> flywheel.getVelocityGoal().increment());
   }
 
   public Command decrementFlywheelVelocity() {
-    return Commands.runOnce(flywheel.getVelocityGoal()::decrement);
+    return Commands.runOnce(() -> flywheel.getVelocityGoal().decrement());
   }
 
   public Command incrementFlywheelVelocityThreshold() {
@@ -415,11 +414,11 @@ public class V2_TurnoverShooter extends SubsystemBase {
   }
 
   public Command incrementTurretZero() {
-    return Commands.runOnce(turret.getPositionGoal()::increment);
+    return Commands.runOnce(() -> turret.getPositionGoal().increment());
   }
 
   public Command decrementTurretZero() {
-    return Commands.runOnce(turret.getPositionGoal()::decrement);
+    return Commands.runOnce(() -> turret.getPositionGoal().decrement());
   }
 
   public Command resetHoodZero() {

@@ -2,7 +2,6 @@ package first.robot.v2_Turnover;
 
 import static org.wpilib.units.Units.*;
 
-import choreo.auto.AutoTrajectory;
 import edu.wpi.team190.gompeilib.localization.FieldZone;
 import edu.wpi.team190.gompeilib.localization.Localization;
 import edu.wpi.team190.gompeilib.logging.Trace;
@@ -16,7 +15,6 @@ import first.robot.util.HubActivePeriod;
 import first.robot.util.NTPrefixes;
 import first.robot.v2_Turnover.subsystems.shooter.V2_TurnoverShooterConstants;
 import first.robot.v2_Turnover.subsystems.shooter.V2_TurnoverShotCalculator;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -499,14 +497,6 @@ public class V2_TurnoverRobotState {
 
   public static void setAutoTrajectory(Pose2d... trajectory) {
     dashboardTrajectory.set(trajectory);
-  }
-
-  public static void setAutoTrajectory(AutoTrajectory... trajectories) {
-    setAutoTrajectory(
-        Arrays.stream(trajectories)
-            .flatMap(traj -> Arrays.stream(traj.getRawTrajectory().getPoses()))
-            .map(AllianceFlipUtil::apply)
-            .toArray(Pose2d[]::new));
   }
 
   public static void setAutoTrajectory() {

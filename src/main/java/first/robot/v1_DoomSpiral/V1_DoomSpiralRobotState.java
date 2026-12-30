@@ -2,7 +2,6 @@ package first.robot.v1_DoomSpiral;
 
 import static org.wpilib.units.Units.*;
 
-import choreo.auto.AutoTrajectory;
 import edu.wpi.team190.gompeilib.localization.FieldZone;
 import edu.wpi.team190.gompeilib.localization.Localization;
 import edu.wpi.team190.gompeilib.logging.Trace;
@@ -12,9 +11,8 @@ import first.robot.FieldConstants;
 import first.robot.util.AllianceFlipUtil;
 import first.robot.util.HubActivePeriod;
 import first.robot.util.NTPrefixes;
-import first.robot.v1_DoomSpiral.commands.autonomous.V1_DoomSpiralAutoTrajectoryCache;
+import first.robot.v1_DoomSpiral.commands.autonomous.V1_DoomSpiralAutoPaths;
 import first.robot.v1_DoomSpiral.subsystems.shooter.V1_DoomSpiralShooterConstants;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -232,8 +230,7 @@ public class V1_DoomSpiralRobotState {
     Translation2d hubTranslation =
         AllianceFlipUtil.apply(FieldConstants.Hub.topCenterPoint.toTranslation2d());
 
-    Logger.recordOutput(
-        "GO_BACK_TRIGGER", V1_DoomSpiralAutoTrajectoryCache.GO_BACK_TRIGGER.getAsBoolean());
+    Logger.recordOutput("GO_BACK_TRIGGER", V1_DoomSpiralAutoPaths.GO_BACK_TRIGGER.getAsBoolean());
 
     distanceToHub =
         Distance.ofBaseUnits(
@@ -342,14 +339,6 @@ public class V1_DoomSpiralRobotState {
 
   public static void setAutoTrajectory(Pose2d... trajectory) {
     dashboardTrajectory.set(trajectory);
-  }
-
-  public static void setAutoTrajectory(AutoTrajectory... trajectories) {
-    setAutoTrajectory(
-        Arrays.stream(trajectories)
-            .flatMap(traj -> Arrays.stream(traj.getRawTrajectory().getPoses()))
-            .map(AllianceFlipUtil::apply)
-            .toArray(Pose2d[]::new));
   }
 
   public static void setAutoTrajectory() {

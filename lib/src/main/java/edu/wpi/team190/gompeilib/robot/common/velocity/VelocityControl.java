@@ -5,6 +5,7 @@ import static org.wpilib.units.Units.*;
 import edu.wpi.team190.gompeilib.GompeiLib;
 import edu.wpi.team190.gompeilib.control.Setpoint;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
+import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.outputs.Feedforward;
 import edu.wpi.team190.gompeilib.io.motor.outputs.MotorRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
@@ -37,6 +38,8 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
   private final GainSlots gainSlots = new GainSlots();
 
   @Getter private Setpoint<V> goal;
+  // The goal a measure is written to, so a setpoint a caller passed in is never changed
+  private final Setpoint<V> ownGoal;
   @Getter private Feedforward feedforward;
   @Getter private VelocityProfileMode profileMode = VelocityProfileMode.UNPROFILED;
   @Getter private RequestOptions options = RequestOptions.DEFAULT;
@@ -80,6 +83,7 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
     this.core = core;
     this.conversion = Objects.requireNonNull(conversion, "conversion");
     this.goal = Objects.requireNonNull(goal, "goal");
+    this.ownGoal = goal.copyAt(goal.getSetpoint());
     this.tolerance = Objects.requireNonNull(tolerance, "tolerance");
     this.foc = foc;
     this.feedforward = Feedforward.zero(outputType);
@@ -87,12 +91,15 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
   }
 
   /**
-   * Sets the goal, keeping the feedforward and output type, and makes this the active control.
+   * Sets the goal, keeping the feedforward and output type, and makes this the active control. The
+   * goal goes to this control's own setpoint, with the first goal's step and limits, so a setpoint
+   * passed in earlier is left alone.
    *
    * @param velocity the goal
    */
   public void setGoal(Measure<V> velocity) {
-    goal.setSetpoint(velocity);
+    ownGoal.setSetpoint(velocity);
+    goal = ownGoal;
     core.activate(this);
   }
 
@@ -198,6 +205,21 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
     return conversion.fromMotorVelocity(core.getMotors().leader().feedback.velocity);
   }
 
+  /**
+   * Returns the setpoint the motor's loop is following right now, in the mechanism's unit. With a
+   * motion profile it moves from the start to the goal; without one it is the goal. While the motor
+   * isn't running a velocity loop, such as when it is disabled, there is no setpoint and this is
+   * the measured velocity.
+   *
+   * @return the setpoint
+   */
+  public Measure<V> getVelocitySetpoint() {
+    MotorTelemetry leader = core.getMotors().leader();
+    return leader.controlState.controlMode.isVelocity()
+        ? conversion.fromMotorVelocity(leader.closedLoop.closedLoopVelocityReference)
+        : getVelocity();
+  }
+
   public boolean atGoal() {
     return atGoal(goal.getNewSetpoint());
   }
@@ -240,8 +262,11 @@ public final class VelocityControl<V extends Unit> implements MechanismCore.Cont
 
   @Override
   public void periodic(String topic) {
-    Logger.recordOutputMeasure(topic + "/Velocity/Goal", goal.getSetpoint());
-    Logger.recordOutputMeasure(topic + "/Velocity/Offset", goal.getOffset());
+    Logger.recordOutputMeasure(
+        topic + "/Velocity/Goal", conversion.inVelocityUnit(goal.getSetpoint()));
+    Logger.recordOutputMeasure(
+        topic + "/Velocity/Offset", conversion.inVelocityUnit(goal.getOffset()));
+    Logger.recordOutputMeasure(topic + "/Velocity/Setpoint", getVelocitySetpoint());
     Logger.recordOutputMeasure(topic + "/Velocity/Measured", getVelocity());
     switch (feedforward) {
       case Feedforward.Volts(var voltage) ->

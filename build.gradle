@@ -83,6 +83,10 @@ deploy {
     }
 }
 
+// Refuse to deploy to a different robot than the one selected in RobotConfig
+ext.robotConfigClass = "first.robot.RobotConfig"
+apply from: "lib/gradle/robot-identity.gradle"
+
 repositories {
     mavenCentral()
 }

@@ -173,7 +173,7 @@ public class Arm
   }
 
   @Override
-  public Optional<GravityType> characterizationGravity() {
-    return Optional.of(GravityType.COSINE);
+  public GravityType characterizationGravity() {
+    return GravityType.COSINE;
   }
 }

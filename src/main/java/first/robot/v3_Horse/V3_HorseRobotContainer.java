@@ -51,7 +51,7 @@ import org.wpilib.command2.Command;
 import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.Subsystem;
-import org.wpilib.command2.button.CommandNiDsXboxController;
+import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -89,17 +89,17 @@ public class V3_HorseRobotContainer implements RobotContainer {
   private String lastPublishedAuto = null;
   private boolean lastPublishedFlipped = false;
 
-  private final CommandNiDsXboxController driver = new CommandNiDsXboxController(0);
+  private final CommandXboxController driver = new CommandXboxController(0);
 
   @SuppressWarnings("unused")
   private final XKeysInput xkeys = new XKeysInput(1);
 
-  private final CommandNiDsXboxController operator = new CommandNiDsXboxController(2);
+  private final CommandXboxController operator = new CommandXboxController(2);
 
   public V3_HorseRobotContainer() {
     if (Constants.getMode() != RobotMode.REPLAY) {
       switch (RobotConfig.ROBOT) {
-        case V3_Horse:
+        case V3_HORSE:
           drive =
               new SwerveDrive(
                   V3_HorseConstants.DRIVE_CONSTANTS,
@@ -120,7 +120,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
                   MotorIOTalonFX.FACTORY,
                   MotorIOTalonFX.FACTORY,
                   MotorIOTalonFX.FACTORY,
-                  () -> driver.getRightTriggerAxis());
+                  () -> driver.getRightTrigger());
           shooter =
               new V3_HorseShooter(
                   MotorIOTalonFX.FACTORY,
@@ -141,7 +141,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
                       VisionCoprocessorHardwareLimelight4.create()));
 
           break;
-        case V3_Horse_SIM:
+        case V3_HORSE_SIM:
           drive =
               new SwerveDrive(
                   V3_HorseConstants.DRIVE_CONSTANTS,
@@ -172,7 +172,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
                       Extension.simMechanism(V3_HorseIntakeConstants.LEFT_EXTENSION_CONSTANTS)),
                   MotorIOSim.factory(
                       Extension.simMechanism(V3_HorseIntakeConstants.RIGHT_EXTENSION_CONSTANTS)),
-                  () -> driver.getRightTriggerAxis());
+                  () -> driver.getRightTrigger());
           shooter =
               new V3_HorseShooter(
                   MotorIOSim.factory(
@@ -226,7 +226,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
               MotorIO.REPLAY_FACTORY,
               MotorIO.REPLAY_FACTORY,
               MotorIO.REPLAY_FACTORY,
-              () -> driver.getRightTriggerAxis());
+              () -> driver.getRightTrigger());
     }
     if (shooter == null) {
       shooter =
@@ -323,6 +323,9 @@ public class V3_HorseRobotContainer implements RobotContainer {
         "Characterize: Drive",
         SwerveDriveCommands.feedforwardCharacterization(
             drive, V3_HorseConstants.DRIVE_CHARACTERIZATION));
+    autoChooser.add(
+        "Characterize: Wheel Radius",
+        SwerveDriveCommands.wheelRadiusCharacterization(drive, V3_HorseConstants.DRIVE_CONSTANTS));
     autoChooser.add("Characterize: Hood", shooter.characterizeHood());
     autoChooser.add("Characterize: Flywheel (Torque)", shooter.characterizeFlywheel());
     autoChooser.add("Characterize: Flywheel (Voltage)", shooter.characterizeFlywheelVoltage());
@@ -381,8 +384,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .onFalse(intake.releaseManualExtend().withName("driver-rightTrigger-false"));
 
     driver
-        .getHID()
-        .povDown()
+        .dpadDown()
         .onTrue(
             V3_HorseCompositeCommands.resetHeading(
                     V3_HorseRobotState::resetPose,
@@ -414,7 +416,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .onFalse(stopShooter("driver-X-false"));
 
     driver
-        .start()
+        .menu()
         .onTrue(
             shooter
                 .setFlywheelVelocity(RadiansPerSecond.of(165))
@@ -442,8 +444,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .whileTrue(intake.extakeRollers().withName("operator-rightTrigger-true"))
         .onFalse(intake.setRollerState(RollerState.IDLE).withName("operator-rightTrigger-false"));
     operator
-        .getHID()
-        .povUp()
+        .dpadUp()
         .whileTrue(
             Commands.runOnce(
                     () ->
@@ -454,8 +455,7 @@ public class V3_HorseRobotContainer implements RobotContainer {
         .onFalse(rollerFloor.setState(RollerFloorState.STOP).withName("operator-dPadUp-false"));
 
     operator
-        .getHID()
-        .povDown()
+        .dpadDown()
         .whileTrue(
             Commands.runOnce(
                     () ->
@@ -465,20 +465,17 @@ public class V3_HorseRobotContainer implements RobotContainer {
                 .withName("operator-dPadDown-true"))
         .onFalse(rollerFloor.setState(RollerFloorState.STOP).withName("operator-dPadDown-false"));
 
-    operator.getHID().povLeft().onTrue(shooter.resetHoodZero().withName("operator-dPadLeft-true"));
+    operator.dpadLeft().onTrue(shooter.resetHoodZero().withName("operator-dPadLeft-true"));
 
-    operator
-        .getHID()
-        .povRight()
-        .onTrue(intake.zeroExtensions().withName("operator-dPadRight-true"));
+    operator.dpadRight().onTrue(intake.zeroExtensions().withName("operator-dPadRight-true"));
 
     operator.y().onTrue(shooter.incrementFlywheelVelocity().withName("operator-Y-true"));
     operator.x().onTrue(shooter.decrementFlywheelVelocity().withName("operator-X-true"));
     operator.b().onTrue(shooter.incrementHoodAngle().withName("operator-B-true"));
     operator.a().onTrue(shooter.decrementHoodAngle().withName("operator-A-true"));
 
-    operator.back().onTrue(shooter.setGoal(ShooterGoal.STOW).withName("operator-back-true"));
-    operator.start().onTrue(intake.resetIntakeZeroPosition().withName("operator-start-true"));
+    operator.view().onTrue(shooter.setGoal(ShooterGoal.STOW).withName("operator-back-true"));
+    operator.menu().onTrue(intake.resetIntakeZeroPosition().withName("operator-start-true"));
 
     operator
         .leftStick()

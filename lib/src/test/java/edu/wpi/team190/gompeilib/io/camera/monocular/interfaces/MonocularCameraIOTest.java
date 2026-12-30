@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraMount;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraPipeline;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.MonocularCameraConfig;
-import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraObservations;
+import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FrameObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraTelemetry;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PipelineType;
 import edu.wpi.team190.gompeilib.io.camera.monocular.outputs.MonocularCameraRequest;
@@ -14,8 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.wpilib.math.geometry.Pose3d;
 
 public class MonocularCameraIOTest {
-  private static final FrameDecoder DECODER =
-      (status, robotToCamera, pipelines) -> MonocularCameraObservations.EMPTY;
   private static final MonocularCameraCapabilities CAPABILITIES =
       new MonocularCameraCapabilities(true, true, false, true);
 
@@ -25,31 +23,28 @@ public class MonocularCameraIOTest {
         new MonocularCameraIO() {
           @Override
           public void setControl(MonocularCameraRequest request) {}
-
-          @Override
-          public FrameDecoder decoder() {
-            return DECODER;
-          }
         };
     assertEquals(MonocularCameraCapabilities.NONE, io.capabilities());
     assertDoesNotThrow(() -> io.updateInputs(new MonocularCameraTelemetry()));
   }
 
   @Test
-  public void testReplayKeepsTheLoggedCamerasDecoderAndCapabilities() {
-    MonocularCameraIO replay = MonocularCameraIO.replay(DECODER, CAPABILITIES);
-    assertSame(DECODER, replay.decoder());
+  public void testReplayKeepsTheLoggedCamerasCapabilities() {
+    MonocularCameraIO replay = MonocularCameraIO.replay(CAPABILITIES);
     assertEquals(CAPABILITIES, replay.capabilities());
   }
 
   @Test
   public void testReplayReadsNothingAndAppliesNoRequests() {
-    MonocularCameraIO replay = MonocularCameraIO.replay(DECODER, CAPABILITIES);
+    MonocularCameraIO replay = MonocularCameraIO.replay(CAPABILITIES);
     MonocularCameraTelemetry telemetry = new MonocularCameraTelemetry();
-    telemetry.status.frames = new byte[][] {{1, 2}};
+    telemetry.frames.frames =
+        new FrameObservation[] {
+          new FrameObservation(1, 0, 0, 0, PipelineType.FIDUCIAL, false, Pose3d.ZERO)
+        };
 
     replay.updateInputs(telemetry);
-    assertEquals(1, telemetry.status.frames.length, "logged frames are left for replay to fill");
+    assertEquals(1, telemetry.frames.frames.length, "logged frames are left alone");
     assertDoesNotThrow(() -> replay.setControl(new MonocularCameraRequest.SetThrottle(5)));
     assertDoesNotThrow(() -> replay.setControl(new MonocularCameraRequest.TriggerSnapshot()));
   }
@@ -62,9 +57,7 @@ public class MonocularCameraIOTest {
             .withMount(new CameraMount.Fixed(Pose3d.ZERO))
             .withPipelines(List.of(new CameraPipeline.Stored("tags", 0, PipelineType.FIDUCIAL)))
             .build();
-    MonocularCameraIO replay =
-        MonocularCameraIO.replayFactory(DECODER, CAPABILITIES).create(config);
-    assertSame(DECODER, replay.decoder());
+    MonocularCameraIO replay = MonocularCameraIO.replayFactory(CAPABILITIES).create(config);
     assertEquals(CAPABILITIES, replay.capabilities());
   }
 }

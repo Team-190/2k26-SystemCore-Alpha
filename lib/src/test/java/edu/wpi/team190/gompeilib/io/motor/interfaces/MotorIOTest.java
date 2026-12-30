@@ -48,7 +48,7 @@ public class MotorIOTest extends GompeiLibTestBase {
   @Test
   public void testReplayFactory() {
     assertEquals("Replay", MotorIO.REPLAY_FACTORY.family());
-    assertFalse(MotorIO.REPLAY_FACTORY.supportsHardwareFollowing());
+    assertTrue(MotorIO.REPLAY_FACTORY.supportsHardwareFollowing());
     assertNotNull(MotorIO.REPLAY_FACTORY.create(null));
   }
 }

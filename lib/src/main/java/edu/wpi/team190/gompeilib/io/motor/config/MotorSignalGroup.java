@@ -28,8 +28,11 @@ public enum MotorSignalGroup implements SignalGroup {
   /** Which mode and slot the controller is running, and whether it's enabled. */
   CONTROL_STATE(10.0),
 
-  /** Closed-loop targets, errors, and terms, and motion profile state. Raise while tuning. */
-  CLOSED_LOOP(4.0),
+  /**
+   * Closed-loop targets, errors, and terms, and motion profile state. Mechanisms log their setpoint
+   * from these, so a slow rate makes it lag.
+   */
+  CLOSED_LOOP(100.0),
 
   /** Temperatures. */
   THERMAL(4.0),

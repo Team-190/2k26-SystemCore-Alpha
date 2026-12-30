@@ -82,35 +82,32 @@ public class GompeiTunablesTest extends GompeiLibTestBase {
 
   @Test
   public void shouldPublishMeasuresWithTheirUnit() {
-    TunableTable table = GompeiTunables.table("Units");
+    TunableTable table = GompeiTunables.table("Table");
     Tunable<Angle> angle = GompeiTunables.value(table, "Angle", Degrees.of(30.0), null);
 
     assertInstanceOf(TunableMeasure.class, angle);
-    assertEquals(30.0, backend.getDouble("/Units/Angle"));
-    assertEquals(
-        Degrees.symbol(),
-        backend.getValue("/Units/Angle" + GompeiTunables.UNIT_SUFFIX, String.class));
+    assertEquals(30.0, backend.getDouble("/Table/Angle (°)"));
     assertEquals(
         "{\"" + GompeiTunables.UNIT_PROPERTY + "\":\"" + Degrees.symbol() + "\"}",
-        backend.getTunable("/Units/Angle").getConfig().getProperties());
+        backend.getTunable("/Table/Angle (°)").getConfig().getProperties());
   }
 
   @Test
-  public void shouldPublishUnitsWithSlashesAsValues() {
-    TunableTable table = GompeiTunables.table("Units");
+  public void shouldNameTopicsWithTheirUnitAndNoExtraSlashes() {
+    TunableTable table = GompeiTunables.table("Table");
     GompeiTunables.measure(table, "Gain", VoltsPerRotation.ofNative(2.0), null);
 
-    // The slash stays inside the value, so it never splits the key into a subtable
-    assertEquals(2.0, backend.getDouble("/Units/Gain"));
-    String symbol = backend.getValue("/Units/Gain" + GompeiTunables.UNIT_SUFFIX, String.class);
-    assertEquals(VoltsPerRotation.symbol(), symbol);
-    assertTrue(symbol.contains("/"));
+    // A slash in the unit would split the name into folders
+    assertEquals(2.0, backend.getDouble("/Table/Gain (V per R)"));
+    assertEquals("Speed (R per s)", GompeiTunables.topicName("Speed", RotationsPerSecond));
+    // The unit has no topic of its own
+    assertThrows(IllegalArgumentException.class, () -> backend.getTunable("/Table/Units/Gain"));
   }
 
   @Test
   public void shouldLeaveUnpublishedMeasuresOffTheTable() {
     TunableMeasure<Angle> angle = GompeiTunables.measure(null, "Hidden", Radians.of(1.0), null);
     assertEquals(1.0, angle.get().in(Radians));
-    assertThrows(IllegalArgumentException.class, () -> backend.getTunable("/Hidden"));
+    assertThrows(IllegalArgumentException.class, () -> backend.getTunable("/Hidden (rad)"));
   }
 }

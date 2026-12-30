@@ -122,7 +122,7 @@ public class FaceHeadingTest extends GompeiLibTestBase {
     FaceHeading face = faceHeading(Rotation2d.fromDegrees(90.0));
     assertEquals(4.0, face.getController().getP(), TOLERANCE);
 
-    backend.setDouble("/face/kP", 6.0);
+    backend.setDouble("/face/Gains/kP (rad per s per rad)", 6.0);
     TunableRegistry.update();
     assertEquals(6.0, face.getController().getP(), TOLERANCE);
     assertEquals(0.0, face.getController().getI(), TOLERANCE);

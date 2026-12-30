@@ -26,12 +26,9 @@ public class V2_TurnoverClopper extends SubsystemBase {
   private boolean overrideRollerFloor;
   private boolean overrideBallsToWall;
 
-  private final Setpoint<VoltageUnit> ballTunnelTopSetpoint,
-      ballTunnelBottomSetpoint,
-      ballTunnelTopOverrideSetpoint,
-      ballTunnelBottomOverrideSetpoint;
-  private final Setpoint<VoltageUnit> rollerFloorSetpoint, rollerFloorOverrideSetpoint;
-  private final Setpoint<VoltageUnit> ballsToWallSetpoint, ballsToWallsverrideSetpoint;
+  private final Setpoint<VoltageUnit> ballTunnelTopSetpoint, ballTunnelBottomSetpoint;
+  private final Setpoint<VoltageUnit> rollerFloorSetpoint;
+  private final Setpoint<VoltageUnit> ballsToWallSetpoint;
 
   private final Trigger ballToWallCurrentTrigger;
   private final Trigger rollerFloorCurrentTrigger;
@@ -50,35 +47,14 @@ public class V2_TurnoverClopper extends SubsystemBase {
             V2_TurnoverClopperConstants.ROLLER_FLOOR_CONSTANTS.voltageOffsetStep,
             Volts.of(-12),
             Volts.of(12));
-    rollerFloorOverrideSetpoint =
-        new Setpoint<>(
-            Volts.of(0),
-            V2_TurnoverClopperConstants.ROLLER_FLOOR_CONSTANTS.voltageOffsetStep,
-            Volts.of(-12),
-            Volts.of(12));
-
     ballTunnelTopSetpoint =
         new Setpoint<>(
             Volts.of(0),
             V2_TurnoverClopperConstants.BALL_TUNNEL_TOP_CONSTANTS.voltageOffsetStep,
             Volts.of(-12),
-            Volts.of(8)); // testing ts
+            Volts.of(12));
 
     ballTunnelBottomSetpoint =
-        new Setpoint<>(
-            Volts.of(0),
-            V2_TurnoverClopperConstants.BALL_TUNNEL_BOTTOM_CONSTANTS.voltageOffsetStep,
-            Volts.of(-12),
-            Volts.of(12));
-
-    ballTunnelTopOverrideSetpoint =
-        new Setpoint<>(
-            Volts.of(0),
-            V2_TurnoverClopperConstants.BALL_TUNNEL_TOP_CONSTANTS.voltageOffsetStep,
-            Volts.of(-12),
-            Volts.of(12));
-
-    ballTunnelBottomOverrideSetpoint =
         new Setpoint<>(
             Volts.of(0),
             V2_TurnoverClopperConstants.BALL_TUNNEL_BOTTOM_CONSTANTS.voltageOffsetStep,
@@ -91,13 +67,6 @@ public class V2_TurnoverClopper extends SubsystemBase {
             V2_TurnoverClopperConstants.BALLS_TO_THE_WALL_CONSTANTS.voltageOffsetStep,
             Volts.of(-12),
             Volts.of(12));
-    ballsToWallsverrideSetpoint =
-        new Setpoint<>(
-            Volts.of(0),
-            V2_TurnoverClopperConstants.BALLS_TO_THE_WALL_CONSTANTS.voltageOffsetStep,
-            Volts.of(-12),
-            Volts.of(12));
-
     rollerFloor =
         new GenericRoller(
             rollerFloorMotors,
@@ -166,13 +135,16 @@ public class V2_TurnoverClopper extends SubsystemBase {
       rollerFloor.setVoltageGoal(rollerFloorSetpoint);
     }
     if (!overrideBallsToWall) {
-      ballsToWall.setVoltageGoal(ballsToWallSetpoint);
+      // The operator's balls-to-the-wall offset applies to whichever voltage it runs at
       if (shouldReverse) {
-        ballsToWall.setVoltageGoal(V2_TurnoverClopperConstants.BALLS_TO_THE_WALL_REVERSE_VOLTAGE);
+        ballsToWallSetpoint.setSetpoint(
+            V2_TurnoverClopperConstants.BALLS_TO_THE_WALL_REVERSE_VOLTAGE);
       } else if (Math.abs(ballTunnelTop.getVoltageGoal().getSetpoint().in(Volts)) > 0
           && Math.abs(ballTunnelBottom.getVoltageGoal().getSetpoint().in(Volts)) > 0) {
-        ballsToWall.setVoltageGoal(V2_TurnoverClopperConstants.BALLS_TO_THE_WALL_FORWARD_VOLTAGE);
-      } else ballsToWall.setVoltageGoal(Volts.of(0));
+        ballsToWallSetpoint.setSetpoint(
+            V2_TurnoverClopperConstants.BALLS_TO_THE_WALL_FORWARD_VOLTAGE);
+      } else ballsToWallSetpoint.setSetpoint(Volts.of(0));
+      ballsToWall.setVoltageGoal(ballsToWallSetpoint);
     }
     rollerFloor.periodic();
     ballTunnelTop.periodic();
@@ -213,7 +185,6 @@ public class V2_TurnoverClopper extends SubsystemBase {
     return Commands.startEnd(
         () -> {
           overrideRollerFloor = true;
-          rollerFloor.setVoltageGoal(rollerFloorOverrideSetpoint);
           rollerFloor.setVoltageGoal(voltage);
         },
         () -> {
@@ -255,9 +226,7 @@ public class V2_TurnoverClopper extends SubsystemBase {
         () -> {
           overrideTopBallTunnel = true;
           overrideBottomBallTunnel = true;
-          ballTunnelTop.setVoltageGoal(ballTunnelTopOverrideSetpoint);
           ballTunnelTop.setVoltageGoal(voltage);
-          ballTunnelBottom.setVoltageGoal(ballTunnelBottomOverrideSetpoint);
           ballTunnelBottom.setVoltageGoal(voltage);
         },
         () -> {
@@ -271,7 +240,6 @@ public class V2_TurnoverClopper extends SubsystemBase {
     return this.startEnd(
         () -> {
           overrideBallsToWall = true;
-          ballsToWall.setVoltageGoal(ballsToWallsverrideSetpoint);
           ballsToWall.setVoltageGoal(voltage);
         },
         () -> {

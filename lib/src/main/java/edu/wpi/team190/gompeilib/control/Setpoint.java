@@ -57,6 +57,17 @@ public class Setpoint<U extends Unit> {
   }
 
   /**
+   * Creates a separate setpoint with this one's step and limits, at a goal and with no offset.
+   * Changing either one leaves the other alone.
+   *
+   * @param setpoint the new setpoint's goal before any offset
+   * @return the new setpoint
+   */
+  public Setpoint<U> copyAt(Measure<U> setpoint) {
+    return new Setpoint<>(setpoint, step, min, max);
+  }
+
+  /**
    * Changes the setpoint and keeps the offset.
    *
    * @param setpoint the goal before any offset

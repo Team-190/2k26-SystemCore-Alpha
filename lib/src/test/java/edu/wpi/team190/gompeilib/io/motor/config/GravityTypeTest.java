@@ -7,6 +7,6 @@ public class GravityTypeTest {
 
   @Test
   public void testConstants() {
-    IOTestSupport.assertEnumRoundTrip(GravityType.class, "CONSTANT", "COSINE");
+    IOTestSupport.assertEnumRoundTrip(GravityType.class, "NONE", "CONSTANT", "COSINE");
   }
 }

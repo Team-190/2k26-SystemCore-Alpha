@@ -78,7 +78,9 @@ public class ExtensionConstants {
    * @param maxLength the longest extension
    * @param plant how the extension responds to its motors at the gearbox output, per radian, for
    *     simulation: what {@link Extension#characterize()} measured, or {@link
-   *     PlantCharacterization#ofElevator} before the extension exists
+   *     PlantCharacterization#ofElevator} before the extension exists. Its gravity type decides
+   *     whether a characterization fits {@code kG}: {@link
+   *     edu.wpi.team190.gompeilib.io.motor.config.GravityType#NONE} for a horizontal extension
    */
   @Builder(setterPrefix = "with")
   public record ExtensionParameters(

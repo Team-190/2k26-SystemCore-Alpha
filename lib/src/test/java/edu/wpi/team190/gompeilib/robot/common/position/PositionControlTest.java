@@ -7,6 +7,7 @@ import static org.wpilib.units.Units.*;
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.control.Setpoint;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
+import edu.wpi.team190.gompeilib.io.motor.inputs.MotorControlMode;
 import edu.wpi.team190.gompeilib.io.motor.outputs.Feedforward;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.io.motor.outputs.PositionRequest;
@@ -99,6 +100,20 @@ public class PositionControlTest extends GompeiLibTestBase {
     assertSame(sp, control.getGoal());
     assertEquals(OutputType.VOLTAGE, control.getOutputType());
     assertEquals(Feedforward.volts(Volts.of(1.5)), control.getFeedforward());
+  }
+
+  @Test
+  public void testMeasureGoalLeavesASharedSetpointAlone() {
+    Setpoint<DistanceUnit> first = new Setpoint<>(Meters.of(0.2), Meters.of(0.1));
+    PositionControl<DistanceUnit> control = control(first);
+    Setpoint<DistanceUnit> shared = new Setpoint<>(Meters.of(0.3), Meters.of(0.1));
+
+    control.setGoal(Meters.of(1.0));
+    assertEquals(Meters.of(0.2), first.getSetpoint());
+    control.setGoal(shared);
+    control.setGoal(Meters.of(0.7));
+    assertEquals(Meters.of(0.3), shared.getSetpoint());
+    assertEquals(Meters.of(0.7), control.getGoal().getSetpoint());
   }
 
   @Test
@@ -222,6 +237,34 @@ public class PositionControlTest extends GompeiLibTestBase {
     logger.verify(() -> Logger.recordOutput("T/Position/AtGoal", true));
     logger.verify(() -> Logger.recordOutput("T/Position/GainSlot", "ZERO"));
     logger.verify(() -> Logger.recordOutput("T/Position/OutputType", "VOLTAGE"));
+  }
+
+  @Test
+  public void testLogsGoalSetpointAndMeasuredInOneUnit() {
+    PositionControl<DistanceUnit> control =
+        control(new Setpoint<>(Centimeters.of(80), Meters.of(0.1)));
+    motors.read(
+        t -> {
+          t.controlState.controlMode = MotorControlMode.PROFILED_POSITION_VOLTAGE;
+          t.closedLoop.closedLoopPositionReference = Radians.of(1.0);
+          t.feedback.position = Radians.of(0.8);
+        });
+    control.periodic("T");
+    logger.verify(() -> Logger.recordOutputMeasure("T/Position/Goal", Meters.of(0.8)));
+    logger.verify(() -> Logger.recordOutputMeasure("T/Position/Setpoint", Meters.of(0.5)));
+    logger.verify(() -> Logger.recordOutputMeasure("T/Position/Measured", Meters.of(0.4)));
+  }
+
+  @Test
+  public void testSetpointIsTheMeasurementWithoutAPositionLoop() {
+    PositionControl<DistanceUnit> control = control(new Setpoint<>(Meters.of(1), Meters.of(0.1)));
+    motors.read(
+        t -> {
+          t.controlState.controlMode = MotorControlMode.DISABLED;
+          t.closedLoop.closedLoopPositionReference = Radians.of(0);
+          t.feedback.position = Radians.of(0.8);
+        });
+    assertEquals(0.4, ((Distance) control.getPositionSetpoint()).in(Meters), 1e-9);
   }
 
   @Test

@@ -13,11 +13,11 @@ import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.DetectionObservation
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FiducialObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FrameObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraObservations;
+import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraTelemetry;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PipelineType;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PoseObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PoseSolver;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.TargetCorners;
-import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.FrameDecoder;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraIO;
 import edu.wpi.team190.gompeilib.io.camera.monocular.outputs.MonocularCameraRequest;
 import edu.wpi.team190.gompeilib.robot.subsystems.vision.data.VisionPoseObservation;
@@ -55,41 +55,40 @@ public class VisionTest extends GompeiLibTestBase {
     }
 
     @Override
-    public FrameDecoder decoder() {
-      return (status, robotToCamera, pipelines) -> {
-        frame++;
-        double timestamp = frame;
-        FiducialObservation[] tags = new FiducialObservation[2];
-        for (int i = 0; i < 2; i++) {
-          tags[i] =
-              new FiducialObservation(
-                  frame,
-                  timestamp,
-                  7 + i,
-                  0,
-                  0,
-                  1,
-                  0.1,
-                  Transform3d.ZERO,
-                  Transform3d.ZERO,
-                  2,
-                  TargetCorners.NONE,
-                  0,
-                  0);
-        }
-        return new MonocularCameraObservations(
-            new FrameObservation[] {
-              new FrameObservation(
-                  frame, timestamp, 0.02, 0, PipelineType.FIDUCIAL, false, robotToCamera)
-            },
-            tags,
-            new PoseObservation[] {
-              pose(frame, timestamp, PoseSolver.MULTI_TAG),
-              pose(frame, timestamp, PoseSolver.MULTI_TAG_HEADING_CONSTRAINED)
-            },
-            new DetectionObservation[0],
-            new String[0]);
-      };
+    public void updateInputs(MonocularCameraTelemetry telemetry) {
+      frame++;
+      double timestamp = frame;
+      FiducialObservation[] tags = new FiducialObservation[2];
+      for (int i = 0; i < 2; i++) {
+        tags[i] =
+            new FiducialObservation(
+                frame,
+                timestamp,
+                7 + i,
+                0,
+                0,
+                1,
+                0.1,
+                Transform3d.ZERO,
+                Transform3d.ZERO,
+                2,
+                TargetCorners.NONE,
+                0,
+                0);
+      }
+      telemetry.frames.set(
+          new MonocularCameraObservations(
+              new FrameObservation[] {
+                new FrameObservation(
+                    frame, timestamp, 0.02, 0, PipelineType.FIDUCIAL, false, Pose3d.ZERO)
+              },
+              tags,
+              new PoseObservation[] {
+                pose(frame, timestamp, PoseSolver.MULTI_TAG),
+                pose(frame, timestamp, PoseSolver.MULTI_TAG_HEADING_CONSTRAINED)
+              },
+              new DetectionObservation[0],
+              new String[0]));
     }
 
     private static PoseObservation pose(long frame, double timestamp, PoseSolver solver) {

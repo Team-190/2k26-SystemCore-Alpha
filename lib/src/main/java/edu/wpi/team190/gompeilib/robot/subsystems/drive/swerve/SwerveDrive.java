@@ -17,7 +17,10 @@ import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OpenLoopRequest;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.logging.Trace;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
@@ -69,6 +72,15 @@ public class SwerveDrive extends SubsystemBase {
   private final Supplier<Pose2d> robotPoseSupplier;
 
   private final AutoPathController autoPathController;
+  private final Gains<LinearVelocityUnit, DistanceUnit, LinearVelocityUnit>
+      defaultAutoTranslationGains;
+  private final Gains<AngularVelocityUnit, AngleUnit, AngularVelocityUnit> defaultAutoRotationGains;
+  private Gains<LinearVelocityUnit, DistanceUnit, LinearVelocityUnit> autoTranslationGains;
+  private Gains<AngularVelocityUnit, AngleUnit, AngularVelocityUnit> autoRotationGains;
+
+  /** The auto gains already listened to, so switching back and forth adds no listeners. */
+  private final Set<Gains<?, ?, ?>> listeningAutoGains =
+      Collections.newSetFromMap(new IdentityHashMap<>());
 
   private RobotConfig config;
 
@@ -142,10 +154,9 @@ public class SwerveDrive extends SubsystemBase {
 
     driveConstants.driveGains.onChange(gains -> updateDriveGains(gains, GainSlot.ZERO));
     driveConstants.turnGains.onChange(gains -> updateTurnGains(gains, GainSlot.ZERO));
-    driveConstants.autoTranslationGains.onChange(
-        gains -> setAutoControllers(gains, driveConstants.autoRotationGains));
-    driveConstants.autoRotationGains.onChange(
-        gains -> setAutoControllers(driveConstants.autoTranslationGains, gains));
+    defaultAutoTranslationGains = driveConstants.autoTranslationGains;
+    defaultAutoRotationGains = driveConstants.autoRotationGains;
+    useDefaultAutoGains();
 
     measuredChassisVelocities = new ChassisVelocities();
 
@@ -156,7 +167,7 @@ public class SwerveDrive extends SubsystemBase {
           resetPoseConsumer, // resetPose
           () -> getChassisVelocities(), // get robotRelativeSpeeds
           (speeds, feedforwards) -> {
-            // Retained from Choreo; switch to runVelocityTorque(speeds, forces) if needed.
+            // Unused for now; switch to runVelocityTorque(speeds, forces) if needed.
             @SuppressWarnings("unused")
             List<Vector<N2>> forces =
                 IntStream.range(0, 4)
@@ -446,11 +457,41 @@ public class SwerveDrive extends SubsystemBase {
     }
   }
 
-  // TODO: restore choreoDrive(SwerveSample) once ChoreoLib ships a WPILib 2027 alpha build;
-  // it has no compatible release yet, so the choreo dependency and this method are removed.
+  /**
+   * Follows PathPlanner paths with other gains until {@link #useDefaultAutoGains} or the next call.
+   * Tuning either set applies while it's in use.
+   *
+   * @param translation the gains on field position
+   * @param rotation the gains on heading
+   */
+  public void useAutoGains(
+      Gains<LinearVelocityUnit, DistanceUnit, LinearVelocityUnit> translation,
+      Gains<AngularVelocityUnit, AngleUnit, AngularVelocityUnit> rotation) {
+    autoTranslationGains = translation;
+    autoRotationGains = rotation;
+    setAutoControllers(translation, rotation);
+    if (listeningAutoGains.add(translation)) {
+      translation.onChange(
+          g -> {
+            if (g == autoTranslationGains) setAutoControllers(g, autoRotationGains);
+          });
+    }
+    if (listeningAutoGains.add(rotation)) {
+      rotation.onChange(
+          g -> {
+            if (g == autoRotationGains) setAutoControllers(autoTranslationGains, g);
+          });
+    }
+  }
+
+  /** Follows PathPlanner paths with the drive constants' auto gains again. */
+  public void useDefaultAutoGains() {
+    useAutoGains(defaultAutoTranslationGains, defaultAutoRotationGains);
+  }
 
   /**
-   * Sets the gains that follow PathPlanner paths.
+   * Sets the gains that follow PathPlanner paths, once: tuning them doesn't apply, and {@link
+   * #useAutoGains} or {@link #useDefaultAutoGains} replaces them.
    *
    * @param translationGains the translation gains
    * @param rotationGains the rotation gains

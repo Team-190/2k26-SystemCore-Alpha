@@ -183,9 +183,9 @@ public class AutoAlignTest extends GompeiLibTestBase {
     AutoAlign command = autoAlign(new Pose2d(), new AtomicBoolean(true));
     assertEquals(3.0, command.getXController().getP(), TOLERANCE);
 
-    backend.setDouble("/align/x/kP", 5.0);
-    backend.setDouble("/align/y/kP", 6.0);
-    backend.setDouble("/align/theta/kP", 7.0);
+    backend.setDouble("/align/x/Gains/kP (m per s per m)", 5.0);
+    backend.setDouble("/align/y/Gains/kP (m per s per m)", 6.0);
+    backend.setDouble("/align/theta/Gains/kP (rad per s per rad)", 7.0);
     TunableRegistry.update();
     assertEquals(5.0, command.getXController().getP(), TOLERANCE);
     assertEquals(6.0, command.getYController().getP(), TOLERANCE);

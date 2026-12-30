@@ -59,7 +59,7 @@ public class V0_FunkyRobotContainer implements RobotContainer {
   public V0_FunkyRobotContainer() {
     if (Constants.getMode() != RobotMode.REPLAY) {
       switch (RobotConfig.ROBOT) {
-        case V0_Funky:
+        case V0_FUNKY:
           drive =
               new SwerveDrive(
                   V0_FunkyConstants.DRIVE_CONSTANTS,
@@ -86,7 +86,7 @@ public class V0_FunkyRobotContainer implements RobotContainer {
                       V0_FunkyConstants.LIMELIGHT, VisionCoprocessorHardwareLimelight4.create()));
           break;
 
-        case V0_Funky_SIM:
+        case V0_FUNKY_SIM:
           drive =
               new SwerveDrive(
                   V0_FunkyConstants.DRIVE_CONSTANTS,

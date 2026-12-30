@@ -340,11 +340,27 @@ public class ExtensionTest extends GompeiLibTestBase {
                     .build());
     assertSame(extension.core(), target.core());
     assertSame(constraint, target.constraint().orElseThrow());
-    assertEquals(Optional.of(GravityType.CONSTANT), target.gravity());
+    assertEquals(GravityType.CONSTANT, target.gravity());
     assertEquals(Optional.of(constants.distancePerRadian), target.distancePerRadian());
     assertEquals(
         new OpenLoopRequest.VoltageOutput(Volts.of(2), true, RequestOptions.DEFAULT),
         target.request().apply(Volts.of(2)));
+  }
+
+  @Test
+  public void testAHorizontalExtensionIsCharacterizedWithoutGravity() {
+    ExtensionConstants.ExtensionParameters parameters = constants.extensionParameters;
+    ExtensionConstants horizontal =
+        constants.toBuilder()
+            .withExtensionParameters(
+                new ExtensionConstants.ExtensionParameters(
+                    parameters.carriageGearbox(),
+                    parameters.minLength(),
+                    parameters.maxLength(),
+                    parameters.plant().toBuilder().withGravityType(GravityType.NONE).build()))
+            .build();
+    Extension extension = new Extension(factory, subsystem, "Extension", horizontal);
+    assertEquals(GravityType.NONE, extension.characterizationGravity());
   }
 
   @Test

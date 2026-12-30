@@ -18,7 +18,6 @@ import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PipelineType;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PoseObservation;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PoseSolver;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.TargetCorners;
-import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.FrameDecoder;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraCapabilities;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraIO;
 import edu.wpi.team190.gompeilib.io.camera.monocular.outputs.MonocularCameraRequest;
@@ -53,48 +52,46 @@ public class MonocularCameraTest extends GompeiLibTestBase {
    * Each fake frame is {@code {frameIndex, pipelineIndex, overrideActive}}; fiducial pipelines see
    * one tag, others one detection.
    */
-  private static final FrameDecoder DECODER =
-      (raw, robotToCamera, pipelines) -> {
-        List<FrameObservation> frames = new ArrayList<>();
-        List<FiducialObservation> fiducials = new ArrayList<>();
-        List<DetectionObservation> detections = new ArrayList<>();
-        List<String> names = new ArrayList<>();
-        for (byte[] frame : raw.frames) {
-          int pipelineIndex = frame[1];
-          PipelineType type =
-              pipelineIndex == 0 ? PipelineType.FIDUCIAL : PipelineType.OBJECT_DETECTION;
-          frames.add(
-              new FrameObservation(
-                  frame[0], 0, 0, pipelineIndex, type, frame[2] != 0, robotToCamera));
-          if (type == PipelineType.FIDUCIAL) {
-            fiducials.add(
-                new FiducialObservation(
-                    frame[0],
-                    0,
-                    4,
-                    0,
-                    0,
-                    0,
-                    0,
-                    Transform3d.ZERO,
-                    Transform3d.ZERO,
-                    0,
-                    TargetCorners.NONE,
-                    0,
-                    0));
-          } else {
-            detections.add(
-                new DetectionObservation(frame[0], 0, 0, 0.9, 0, 0, 0, -1, TargetCorners.NONE));
-            names.add("note");
-          }
-        }
-        return new MonocularCameraObservations(
-            frames.toArray(FrameObservation[]::new),
-            fiducials.toArray(FiducialObservation[]::new),
-            new PoseObservation[0],
-            detections.toArray(DetectionObservation[]::new),
-            names.toArray(String[]::new));
-      };
+  private static MonocularCameraObservations observe(byte[][] raw) {
+    List<FrameObservation> frames = new ArrayList<>();
+    List<FiducialObservation> fiducials = new ArrayList<>();
+    List<DetectionObservation> detections = new ArrayList<>();
+    List<String> names = new ArrayList<>();
+    for (byte[] frame : raw) {
+      int pipelineIndex = frame[1];
+      PipelineType type =
+          pipelineIndex == 0 ? PipelineType.FIDUCIAL : PipelineType.OBJECT_DETECTION;
+      frames.add(
+          new FrameObservation(frame[0], 0, 0, pipelineIndex, type, frame[2] != 0, Pose3d.ZERO));
+      if (type == PipelineType.FIDUCIAL) {
+        fiducials.add(
+            new FiducialObservation(
+                frame[0],
+                0,
+                4,
+                0,
+                0,
+                0,
+                0,
+                Transform3d.ZERO,
+                Transform3d.ZERO,
+                0,
+                TargetCorners.NONE,
+                0,
+                0));
+      } else {
+        detections.add(
+            new DetectionObservation(frame[0], 0, 0, 0.9, 0, 0, 0, -1, TargetCorners.NONE));
+        names.add("note");
+      }
+    }
+    return new MonocularCameraObservations(
+        frames.toArray(FrameObservation[]::new),
+        fiducials.toArray(FiducialObservation[]::new),
+        new PoseObservation[0],
+        detections.toArray(DetectionObservation[]::new),
+        names.toArray(String[]::new));
+  }
 
   private static class FakeIO implements MonocularCameraIO {
     final boolean deployable;
@@ -109,20 +106,13 @@ public class MonocularCameraTest extends GompeiLibTestBase {
 
     @Override
     public void updateInputs(MonocularCameraTelemetry telemetry) {
-      telemetry.status.frames = next;
-      telemetry.status.receiveTimestamps = new double[next.length];
-      telemetry.status.pipelineIndices = new int[next.length];
+      telemetry.frames.set(observe(next));
       next = new byte[0][];
     }
 
     @Override
     public boolean isConnected() {
       return true;
-    }
-
-    @Override
-    public FrameDecoder decoder() {
-      return DECODER;
     }
 
     @Override
@@ -286,7 +276,7 @@ public class MonocularCameraTest extends GompeiLibTestBase {
         new PoseObservation(1, 0, PoseSolver.MULTI_TAG, Pose3d.ZERO, 2, 3, 1, 1, 0, 0, 0, 0, 0);
     PoseObservation otherPose =
         new PoseObservation(2, 0, PoseSolver.MULTI_TAG, Pose3d.ZERO, 2, 3, 1, 1, 0, 0, 0, 0, 0);
-    MonocularCameraObservations decoded =
+    MonocularCameraObservations observed =
         new MonocularCameraObservations(
             new FrameObservation[] {
               new FrameObservation(1, 0, 0, 0, PipelineType.FIDUCIAL, false, Pose3d.ZERO),
@@ -298,7 +288,7 @@ public class MonocularCameraTest extends GompeiLibTestBase {
             new String[0]);
 
     assertArrayEquals(
-        new PoseObservation[] {tagsPose}, MonocularCamera.fromPipeline(decoded, TAGS).poses());
+        new PoseObservation[] {tagsPose}, MonocularCamera.fromPipeline(observed, TAGS).poses());
   }
 
   /** Tests moved from MonocularCameraLifecycleTest, which had no main class of its own */
@@ -306,8 +296,6 @@ public class MonocularCameraTest extends GompeiLibTestBase {
   class Lifecycle {
     private static final MonocularCameraCapabilities ALL =
         new MonocularCameraCapabilities(true, true, true, true);
-    private static final FrameDecoder NOTHING =
-        (status, robotToCamera, pipelines) -> MonocularCameraObservations.EMPTY;
 
     private double now = 0.0;
     private boolean enabled = false;
@@ -326,11 +314,6 @@ public class MonocularCameraTest extends GompeiLibTestBase {
         if (!(request instanceof MonocularCameraRequest.SetPipeline)) {
           requests.add(request);
         }
-      }
-
-      @Override
-      public FrameDecoder decoder() {
-        return NOTHING;
       }
 
       @Override
@@ -512,31 +495,21 @@ public class MonocularCameraTest extends GompeiLibTestBase {
       }
 
       @Override
-      public void updateInputs(MonocularCameraTelemetry telemetry) {}
+      public void updateInputs(MonocularCameraTelemetry telemetry) {
+        telemetry.frames.set(
+            new MonocularCameraObservations(
+                nextFrames.toArray(FrameObservation[]::new),
+                new FiducialObservation[0],
+                nextPoses.toArray(PoseObservation[]::new),
+                new DetectionObservation[0],
+                new String[0]));
+        nextFrames.clear();
+        nextPoses.clear();
+      }
 
       @Override
       public boolean isConnected() {
         return true;
-      }
-
-      @Override
-      public FrameDecoder decoder() {
-        return (raw, robotToCamera, pipelines) -> {
-          List<FrameObservation> frames = new ArrayList<>();
-          for (FrameObservation frame : nextFrames) {
-            frames.add(frame.withRobotToCamera(robotToCamera));
-          }
-          MonocularCameraObservations observations =
-              new MonocularCameraObservations(
-                  frames.toArray(FrameObservation[]::new),
-                  new edu.wpi.team190.gompeilib.io.camera.monocular.inputs.FiducialObservation[0],
-                  nextPoses.toArray(PoseObservation[]::new),
-                  new edu.wpi.team190.gompeilib.io.camera.monocular.inputs.DetectionObservation[0],
-                  new String[0]);
-          nextFrames.clear();
-          nextPoses.clear();
-          return observations;
-        };
       }
 
       @Override

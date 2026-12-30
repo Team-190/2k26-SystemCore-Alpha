@@ -15,6 +15,7 @@ import org.littletonrobotics.junction.Logger;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
+import org.wpilib.units.AngularVelocityUnit;
 import org.wpilib.units.measure.Angle;
 import org.wpilib.units.measure.AngularVelocity;
 import org.wpilib.units.measure.Current;
@@ -26,6 +27,9 @@ public class V1_DoomSpiralShooter extends SubsystemBase {
   private HoodGoal hoodGoal;
 
   private final GenericFlywheel flywheel;
+  // Every velocity goal is written here, so the startup offset and the nudges stay on the goal the
+  // flywheel follows
+  private final Setpoint<AngularVelocityUnit> flywheelSetpoint;
 
   public V1_DoomSpiralShooter(MotorIOFactory flywheelMotors, MotorIOFactory hoodMotors) {
     setName("Shooter");
@@ -55,7 +59,8 @@ public class V1_DoomSpiralShooter extends SubsystemBase {
 
     hoodGoal = HoodGoal.STOW;
 
-    flywheel.getVelocityGoal().decrement(RadiansPerSecond.of(20));
+    flywheelSetpoint = flywheel.getVelocityGoal();
+    flywheelSetpoint.decrement(RadiansPerSecond.of(20));
   }
 
   @Trace
@@ -126,12 +131,16 @@ public class V1_DoomSpiralShooter extends SubsystemBase {
 
   public Command setFlywheelGoal(AngularVelocity velocityGoal) {
     return Commands.runOnce(
-        () -> flywheel.setVelocityGoal(velocityGoal, Feedforward.volts(Volts.zero())));
+        () -> setFlywheelVelocity(velocityGoal, Feedforward.volts(Volts.zero())));
   }
 
   public Command setFlywheelGoal(AngularVelocity velocityGoal, Current feedforward) {
-    return Commands.runOnce(
-        () -> flywheel.setVelocityGoal(velocityGoal, Feedforward.amps(feedforward)));
+    return Commands.runOnce(() -> setFlywheelVelocity(velocityGoal, Feedforward.amps(feedforward)));
+  }
+
+  private void setFlywheelVelocity(AngularVelocity velocityGoal, Feedforward feedforward) {
+    flywheelSetpoint.setSetpoint(velocityGoal);
+    flywheel.setVelocityGoal(flywheelSetpoint, feedforward);
   }
 
   public Command setFlywheelVoltage(double volts) {
@@ -156,7 +165,7 @@ public class V1_DoomSpiralShooter extends SubsystemBase {
             }),
         Commands.run(
             () ->
-                flywheel.setVelocityGoal(
+                setFlywheelVelocity(
                     RadiansPerSecond.of(velocityRadiansPerSecond.getAsDouble()),
                     Feedforward.volts(Volts.zero()))));
   }
@@ -188,18 +197,18 @@ public class V1_DoomSpiralShooter extends SubsystemBase {
   }
 
   public Command incrementFlywheelVelocity() {
-    return Commands.runOnce(flywheel.getVelocityGoal()::increment);
+    return Commands.runOnce(flywheelSetpoint::increment);
   }
 
   public Command decrementFlywheelVelocity() {
-    return Commands.runOnce(flywheel.getVelocityGoal()::decrement);
+    return Commands.runOnce(flywheelSetpoint::decrement);
   }
 
   public Command incrementHoodAngle() {
-    return Commands.runOnce(hood.getPositionGoal()::increment);
+    return Commands.runOnce(() -> hood.getPositionGoal().increment());
   }
 
   public Command decrementHoodAngle() {
-    return Commands.runOnce(hood.getPositionGoal()::decrement);
+    return Commands.runOnce(() -> hood.getPositionGoal().decrement());
   }
 }

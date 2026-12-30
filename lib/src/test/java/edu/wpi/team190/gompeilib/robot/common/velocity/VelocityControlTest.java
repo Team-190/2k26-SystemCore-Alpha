@@ -7,6 +7,7 @@ import static org.wpilib.units.Units.*;
 import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.control.Setpoint;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
+import edu.wpi.team190.gompeilib.io.motor.inputs.MotorControlMode;
 import edu.wpi.team190.gompeilib.io.motor.outputs.Feedforward;
 import edu.wpi.team190.gompeilib.io.motor.outputs.OutputType;
 import edu.wpi.team190.gompeilib.io.motor.outputs.RequestOptions;
@@ -190,6 +191,31 @@ public class VelocityControlTest extends GompeiLibTestBase {
     Command wait = control.waitUntilAtGoal();
     wait.initialize();
     assertFalse(wait.isFinished());
+  }
+
+  @Test
+  public void testLogsGoalSetpointAndMeasuredInOneUnit() {
+    VelocityControl<AngularVelocityUnit> control =
+        control(new Setpoint<>(RotationsPerSecond.of(1), RadiansPerSecond.of(5)));
+    motors.read(
+        t -> {
+          t.controlState.controlMode = MotorControlMode.PROFILED_VELOCITY_CURRENT;
+          t.closedLoop.closedLoopVelocityReference = RadiansPerSecond.of(5);
+          t.feedback.velocity = RadiansPerSecond.of(4);
+        });
+    control.periodic("T");
+    logger.verify(
+        () -> Logger.recordOutputMeasure("T/Velocity/Goal", RadiansPerSecond.of(2 * Math.PI)));
+    logger.verify(() -> Logger.recordOutputMeasure("T/Velocity/Setpoint", RadiansPerSecond.of(5)));
+    logger.verify(() -> Logger.recordOutputMeasure("T/Velocity/Measured", RadiansPerSecond.of(4)));
+
+    // Coasting: no loop, so no setpoint
+    motors.read(
+        t -> {
+          t.controlState.controlMode = MotorControlMode.COAST;
+          t.closedLoop.closedLoopVelocityReference = RadiansPerSecond.of(0);
+        });
+    assertEquals(4, control.getVelocitySetpoint().in(RadiansPerSecond), 1e-9);
   }
 
   @Test

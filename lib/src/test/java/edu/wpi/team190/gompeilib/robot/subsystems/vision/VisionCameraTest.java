@@ -6,7 +6,6 @@ import edu.wpi.team190.gompeilib.GompeiLibTestBase;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraMount;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.CameraPipeline;
 import edu.wpi.team190.gompeilib.io.camera.monocular.config.MonocularCameraConfig;
-import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.MonocularCameraObservations;
 import edu.wpi.team190.gompeilib.io.camera.monocular.inputs.PipelineType;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraCapabilities;
 import edu.wpi.team190.gompeilib.io.camera.monocular.interfaces.MonocularCameraIO;
@@ -29,11 +28,7 @@ public class VisionCameraTest extends GompeiLibTestBase {
             .withStdDevs(new VisionStdDevs(1, 2, 3))
             .build();
     VisionCamera camera =
-        new VisionCamera(
-            config,
-            MonocularCameraIO.replayFactory(
-                (status, robotToCamera, pipelines) -> MonocularCameraObservations.EMPTY,
-                MonocularCameraCapabilities.NONE));
+        new VisionCamera(config, MonocularCameraIO.replayFactory(MonocularCameraCapabilities.NONE));
 
     assertEquals("limelight-front", camera.getName());
     assertSame(config, camera.getConfig());

@@ -13,6 +13,7 @@ import edu.wpi.team190.gompeilib.io.motor.config.MotorAlignment;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorDirection;
 import edu.wpi.team190.gompeilib.io.motor.config.SlotConfig;
+import edu.wpi.team190.gompeilib.io.motor.config.TorqueCurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorControlMode;
 import edu.wpi.team190.gompeilib.io.motor.inputs.MotorTelemetry;
 import edu.wpi.team190.gompeilib.io.motor.inputs.RotorPolarity;
@@ -89,6 +90,7 @@ public class MotorIOSim implements MotorIO {
   private double setpointVelocity = 0.0;
 
   private CurrentLimits currentLimits;
+  private TorqueCurrentLimits torqueCurrentLimits;
   private double appliedVolts = 0.0;
   private double reference = 0.0;
   private double referenceSlope = 0.0;
@@ -111,6 +113,7 @@ public class MotorIOSim implements MotorIO {
     this.config = config;
     this.mechanism = mechanism;
     this.currentLimits = config.currentLimits;
+    this.torqueCurrentLimits = config.torqueCurrentLimits;
     this.driver = mechanism.claimDriver(this);
     this.motionProfile = config.motionProfile;
     for (Map.Entry<GainSlot, SlotConfig> slot : config.slots.entrySet()) {
@@ -179,6 +182,11 @@ public class MotorIOSim implements MotorIO {
   @Override
   public void updateCurrentLimits(CurrentLimits currentLimits) {
     this.currentLimits = currentLimits;
+  }
+
+  @Override
+  public void updateTorqueCurrentLimits(TorqueCurrentLimits torqueCurrentLimits) {
+    this.torqueCurrentLimits = torqueCurrentLimits;
   }
 
   @Override
@@ -269,6 +277,8 @@ public class MotorIOSim implements MotorIO {
             ? position + Math.IEEEremainder(command.target() - position, 1.0)
             : command.target();
     double velocityTarget = command.velocity();
+    // A profile adds its own acceleration, which kA acts on as it does on the motor controller
+    double acceleration = command.acceleration();
     switch (command.profile()) {
       case Profile.None _ -> {
         setpointPosition = target;
@@ -289,6 +299,7 @@ public class MotorIOSim implements MotorIO {
                       new TrapezoidProfile.State(setpointPosition, setpointVelocity),
                       new TrapezoidProfile.State(target, 0.0));
           setpointPosition = next.position;
+          acceleration += (next.velocity - setpointVelocity) / dt;
           setpointVelocity = next.velocity;
         }
         velocityTarget = setpointVelocity;
@@ -308,6 +319,7 @@ public class MotorIOSim implements MotorIO {
                       new ExponentialProfile.State(setpointPosition, setpointVelocity),
                       new ExponentialProfile.State(target, 0.0));
           setpointPosition = next.position;
+          acceleration += (next.velocity - setpointVelocity) / dt;
           setpointVelocity = next.velocity;
         }
         velocityTarget = setpointVelocity;
@@ -325,7 +337,7 @@ public class MotorIOSim implements MotorIO {
         dt,
         gains.kS() * Math.signum(velocityTarget)
             + gains.kV() * velocityTarget
-            + gains.kA() * command.acceleration()
+            + gains.kA() * acceleration
             + gains.gravity(position)
             + command.feedforward());
     appliedVolts = toVolts(command.output(), output, battery);
@@ -392,8 +404,8 @@ public class MotorIOSim implements MotorIO {
             double amps =
                 Math.clamp(
                     value,
-                    config.torqueCurrentLimits.peakReverse().in(Amps),
-                    config.torqueCurrentLimits.peakForward().in(Amps));
+                    torqueCurrentLimits.peakReverse().in(Amps),
+                    torqueCurrentLimits.peakForward().in(Amps));
             DCMotor gearbox = mechanism.gearbox();
             double rotorRadPerSec = mechanism.velocity().in(RadiansPerSecond) * config.gearRatio;
             yield gearbox.getVoltage(
@@ -717,9 +729,11 @@ public class MotorIOSim implements MotorIO {
     }
 
     double gravity(double positionRotations) {
-      return gravityType == GravityType.COSINE
-          ? kG * Math.cos(positionRotations * 2.0 * Math.PI)
-          : kG;
+      return switch (gravityType) {
+        case NONE -> 0.0;
+        case CONSTANT -> kG;
+        case COSINE -> kG * Math.cos(positionRotations * 2.0 * Math.PI);
+      };
     }
   }
 

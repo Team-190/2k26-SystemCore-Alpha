@@ -95,9 +95,6 @@ dependencies {
     // Limelight
     // compileOnly libs.limelight
 
-    // Choreo: optional; robots that follow Choreo trajectories bring it with its vendordep
-    compileOnly libs.choreo
-
     // AdvantageKit + runtime dependencies
     compileOnly(libs.bundles.advantagekit)
     annotationProcessor libs.advantagekit.autolog
@@ -117,7 +114,6 @@ dependencies {
     testImplementation libs.phoenix6
     // testImplementation libs.limelight
     testImplementation libs.pathplanner
-    testImplementation libs.choreo
     testImplementation "org.ejml:ejml-simple:0.44.0"
     // Encodes Limelight result frames for the vision tests
     testImplementation "org.msgpack:jackson-dataformat-msgpack:0.9.12"
@@ -127,9 +123,6 @@ dependencies {
     testRuntimeOnly libs.bundles.advantagekit
     testRuntimeOnly libs.phoenix6
     testRuntimeOnly libs.pathplanner
-    testRuntimeOnly libs.choreo
-    // ChoreoLib reads trajectory files with Gson, which its vendordep brings for robots
-    testRuntimeOnly "com.google.code.gson:gson:2.11.0"
 }
 
 publishing {

@@ -45,6 +45,7 @@ import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.math.system.DCMotor;
 import org.wpilib.units.AngleUnit;
 import org.wpilib.units.AngularVelocityUnit;
+import org.wpilib.units.measure.Angle;
 
 public class TurretTest extends GompeiLibTestBase {
   private MockedStatic<Logger> logger;
@@ -80,6 +81,10 @@ public class TurretTest extends GompeiLibTestBase {
   }
 
   private static ArmConstants arm(OutputType outputType) {
+    return arm(outputType, Degrees.of(-270), Degrees.of(270));
+  }
+
+  private static ArmConstants arm(OutputType outputType, Angle min, Angle max) {
     return ArmConstants.builder()
         .withMotor(
             MotorConfig.builder()
@@ -90,8 +95,8 @@ public class TurretTest extends GompeiLibTestBase {
         .withArmParameters(
             ArmConstants.ArmParameters.builder()
                 .withArmGearbox(DCMotor.getKrakenX44Foc(1))
-                .withMinAngle(Degrees.of(-270))
-                .withMaxAngle(Degrees.of(270))
+                .withMinAngle(min)
+                .withMaxAngle(max)
                 .withPlant(
                     PlantCharacterization.ofInertia(
                             DCMotor.getKrakenX44Foc(1), 20.0, KilogramSquareMeters.of(0.05))
@@ -373,6 +378,77 @@ public class TurretTest extends GompeiLibTestBase {
     PositionRequest.PositionVoltage request =
         assertInstanceOf(PositionRequest.PositionVoltage.class, lastRequest());
     assertEquals(0.0, request.feedforward().in(Volts), 1e-9);
+  }
+
+  private Turret turretFromZeroTo615() {
+    return turret(
+        TurretConstants.builder()
+            .withArm(arm(OutputType.VOLTAGE, Degrees.of(0), Degrees.of(615)))
+            .withRobotToTurretTransform(new Transform3d())
+            .withAimingFeedforwardGains(voltsFeedforward(0.0))
+            .build());
+  }
+
+  @Test
+  public void testAimsBelowZeroAtTheSameHeadingInsideItsTravel() {
+    // A travel of 0 to 615 degrees: an aim of -10 degrees is 350 degrees, not a clamp to 0
+    reading = t -> t.feedback.position = Degrees.of(300);
+    Turret turret = turretFromZeroTo615();
+    turret.periodic();
+    turret.setFieldRelativeGoal(new Translation2d(1, -Math.tan(Math.toRadians(10))));
+    turret.periodic();
+
+    assertEquals(TurretState.CLOSED_LOOP_AUTO_AIM_CONTROL, turret.getState());
+    PositionRequest.PositionVoltage request =
+        assertInstanceOf(PositionRequest.PositionVoltage.class, lastRequest());
+    assertEquals(350.0, request.position().in(Degrees), 1e-6);
+  }
+
+  @Test
+  public void testAimsAtTheNearerOfTwoAnglesForTheSameHeadingInsideItsTravel() {
+    // A travel of 0 to 615 degrees at 300: an aim of 0 degrees is both 0 and 360, and 360 is nearer
+    reading = t -> t.feedback.position = Degrees.of(300);
+    Turret turret = turretFromZeroTo615();
+    turret.periodic();
+    turret.setFieldRelativeGoal(new Translation2d(1, 0));
+    turret.periodic();
+
+    assertEquals(TurretState.CLOSED_LOOP_AUTO_AIM_CONTROL, turret.getState());
+    PositionRequest.PositionVoltage request =
+        assertInstanceOf(PositionRequest.PositionVoltage.class, lastRequest());
+    assertEquals(360.0, request.position().in(Degrees), 1e-6);
+  }
+
+  @Test
+  public void testClampsAnAimNoAngleOfWhichIsInsideItsTravel() {
+    // A travel of -90 to 90 degrees: an aim straight behind is out of reach, so it clamps to 90
+    Turret turret =
+        turret(
+            TurretConstants.builder()
+                .withArm(arm(OutputType.VOLTAGE, Degrees.of(-90), Degrees.of(90)))
+                .withRobotToTurretTransform(new Transform3d())
+                .withAimingFeedforwardGains(voltsFeedforward(0.0))
+                .build());
+    turret.periodic();
+    turret.setFieldRelativeGoal(new Translation2d(-1, 0));
+    turret.periodic();
+
+    assertEquals(TurretState.CLOSED_LOOP_AUTO_AIM_CONTROL, turret.getState());
+    PositionRequest.PositionVoltage request =
+        assertInstanceOf(PositionRequest.PositionVoltage.class, lastRequest());
+    assertEquals(90.0, request.position().in(Degrees), 1e-6);
+  }
+
+  @Test
+  public void testUnwrapsToAnAimBelowZeroWhenItIsOnlyInReachTheLongWay() {
+    reading = t -> t.feedback.position = Degrees.of(20);
+    Turret turret = turretFromZeroTo615();
+    turret.periodic();
+    turret.setFieldRelativeGoal(new Translation2d(1, -Math.tan(Math.toRadians(10))));
+    turret.periodic();
+
+    assertEquals(TurretState.UNWRAPPING, turret.getState());
+    assertEquals(350.0, turret.getPositionGoal().getNewSetpoint().in(Degrees), 1e-6);
   }
 
   @Test

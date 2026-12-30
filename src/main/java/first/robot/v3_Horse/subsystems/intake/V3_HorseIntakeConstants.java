@@ -11,6 +11,7 @@ import edu.wpi.team190.gompeilib.io.base.CANBusId;
 import edu.wpi.team190.gompeilib.io.motor.config.CurrentLimits;
 import edu.wpi.team190.gompeilib.io.motor.config.FollowerMotor;
 import edu.wpi.team190.gompeilib.io.motor.config.GainSlot;
+import edu.wpi.team190.gompeilib.io.motor.config.GravityType;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorAlignment;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorConfig;
 import edu.wpi.team190.gompeilib.io.motor.config.MotorDirection;
@@ -254,7 +255,7 @@ public class V3_HorseIntakeConstants {
           Meters.of(MIN_EXTENSION));
 
   /**
-   * How long extension homing can run before it gives up. Full travel takes about 3.3 s at 1 V,
+   * How long extension homing can run before it gives up. Full travel takes about 3.0 s at 1 V,
    * from the kS and kV below.
    */
   public static final Time EXTENSION_HOMING_TIMEOUT = Seconds.of(5.0);
@@ -280,8 +281,9 @@ public class V3_HorseIntakeConstants {
             Gains.linearPosition(Volts)
                 .withPrefix("Intake/" + name + "/Slot0")
                 .withKP(VoltsPerMeter.ofNative(10))
-                .withKS(Volts.of(0.42002))
-                .withKV(VoltsPerMeterPerSecond.ofNative(6.3697))
+                // Average of the left and right extensions, measured on 2026-12-29
+                .withKS(Volts.of(0.330797))
+                .withKV(VoltsPerMeterPerSecond.ofNative(6.58678))
                 .build())
         .withSlot(
             GainSlot.ONE,
@@ -297,14 +299,17 @@ public class V3_HorseIntakeConstants {
                 .withCarriageGearbox(DCMotor.getKrakenX44Foc(1))
                 .withMaxLength(Meters.of(MAX_EXTENSION))
                 .withMinLength(Meters.of(MIN_EXTENSION))
-                // From CAD; the extension is horizontal, so gravity doesn't load it
+                // Measured kS and kV, averaged over both sides. kA is from CAD: it is too small to
+                // measure. The extension is horizontal, so gravity doesn't load it
                 .withPlant(
                     PlantCharacterization.ofElevator(
                             DCMotor.getKrakenX44Foc(1),
                             (52.0 / 30) * (52.0 / 16),
                             Kilograms.of(10.0),
                             EXTENSION_DRUM_RADIUS)
-                        .withKG(Volts.of(0))
+                        .withKS(Volts.of(0.330797))
+                        .withKV(VoltsPerRotationPerSecond.ofNative(0.525602))
+                        .withGravityType(GravityType.NONE)
                         .build())
                 .build())
         .withConstraints(

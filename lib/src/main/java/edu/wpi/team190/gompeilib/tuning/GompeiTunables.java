@@ -16,18 +16,14 @@ import org.wpilib.units.Unit;
  * <p>Tunables are always published so their values are visible, but are only editable from a
  * dashboard when {@link GompeiLib#isTuning()} is true.
  *
- * <p>A measure is published as a number in the unit it was declared in, and its unit is published
- * two ways: as the {@value #UNIT_PROPERTY} property of the value's topic (WPILib's convention), and
- * as a read-only string at {@code <name>}{@value #UNIT_SUFFIX} next to it, for dashboards that
- * don't show topic properties. Unit symbols like {@code V/rot} contain {@code /}, so they are only
- * ever published as values, never as part of a key.
+ * <p>A measure is published as a number in the unit it was declared in, with that unit in the
+ * topic's name: {@code kP (V per R)}. See {@link #topicName}. The unit is only a label for whoever
+ * is tuning. The code fixes it where the measure is declared, and edits are always read in it. It
+ * is also set as the topic's {@value #UNIT_PROPERTY} property, WPILib's convention.
  */
 public final class GompeiTunables {
   /** The topic property that holds a measure's unit symbol. */
   public static final String UNIT_PROPERTY = "unit";
-
-  /** Appended to a measure's name for the entry holding its unit symbol. */
-  public static final String UNIT_SUFFIX = " Unit";
 
   private GompeiTunables() {}
 
@@ -88,11 +84,11 @@ public final class GompeiTunables {
   }
 
   /**
-   * Creates and publishes a tunable measure in the unit it was declared in, with its unit published
-   * next to it.
+   * Creates and publishes a tunable measure in the unit it was declared in, with that unit in its
+   * topic's name.
    *
    * @param table table to publish in, or null to leave unpublished
-   * @param name name within the table
+   * @param name name within the table, without the unit
    * @param initial initial value, in the unit it is published and edited in
    * @param onTune callback run when the value is edited remotely, or null for none
    * @return tunable
@@ -103,10 +99,7 @@ public final class GompeiTunables {
     TunableMeasure<M> tunable =
         new TunableMeasure<>(initial, config(onTune).withProperty(UNIT_PROPERTY, json(unit)));
     if (table != null) {
-      table.publish(name, tunable);
-      table.publish(
-          name + UNIT_SUFFIX,
-          Tunable.createConfig(unit.symbol(), TunableConfig.of(TunableOption.IMMUTABLE)));
+      table.publish(topicName(name, unit), tunable);
     }
     return tunable;
   }
@@ -127,6 +120,19 @@ public final class GompeiTunables {
       table.publish(name, tunable);
     }
     return tunable;
+  }
+
+  /**
+   * Returns the topic name a measure is published under: its name, then its unit's symbol in
+   * parentheses. Slashes in the symbol are written "per", since a slash in a topic name would split
+   * it into folders.
+   *
+   * @param name the measure's name
+   * @param unit the unit it is published in
+   * @return the topic name, such as {@code kV (V per R per s)}
+   */
+  public static String topicName(String name, Unit unit) {
+    return name + " (" + unit.symbol().replace("/", " per ") + ")";
   }
 
   /** Encodes a unit's symbol as the JSON string a topic property holds. */
